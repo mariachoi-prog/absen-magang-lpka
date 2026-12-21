@@ -41,7 +41,7 @@
         Form Absen Peserta
       </button>
       <button id="tabBtnAdmin" onclick="switchTab('admin')" class="tab-inactive py-2.5 rounded-xl font-semibold text-sm transition">
-        Panel & Rekap Admin
+        🔒 Panel & Rekap Admin
       </button>
     </div>
 
@@ -82,8 +82,8 @@
               </select>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Token Harian</label>
-              <input type="text" id="inputToken" required placeholder="Contoh: LPKA-123" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm uppercase font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Token QR (Berubah tiap 60 dtk)</label>
+              <input type="text" id="inputToken" required placeholder="Contoh: LPKA-XXXXX" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm uppercase font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none" />
             </div>
           </div>
 
@@ -100,10 +100,10 @@
         <div id="formAlert" class="hidden mt-4 p-3 rounded-xl text-xs font-medium"></div>
       </div>
 
-      <!-- Daftar yang Sudah Absen Hari Ini -->
+      <!-- Daftar yang Sudah Absen Hari Ini (Lokal Perangkat) -->
       <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-bold text-slate-800">Kehadiran Hari Ini</h2>
+          <h2 class="text-sm font-bold text-slate-800">Riwayat Absen Hari Ini</h2>
           <span id="todayCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800">0 / 11</span>
         </div>
         <div id="todayList" class="divide-y divide-slate-100 text-xs"></div>
@@ -112,30 +112,32 @@
 
     <!-- TAB 2: PANEL & REKAP ADMIN -->
     <div id="tabAdmin" class="hidden space-y-4">
-      <!-- Login PIN Admin -->
+      <!-- Login Admin -->
       <div id="adminLockCard" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center">
-        <h2 class="text-base font-bold text-slate-800 mb-1">Akses Admin</h2>
-        <p class="text-xs text-slate-500 mb-4">Masukkan PIN admin (default: <b>1234</b>)</p>
-        <div class="flex justify-center gap-2 max-w-xs mx-auto">
-          <input type="password" id="adminPinInput" placeholder="PIN" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-center font-mono tracking-widest focus:ring-2 focus:ring-blue-600 focus:outline-none" onkeydown="if(event.key==='Enter') unlockAdmin()" />
-          <button onclick="unlockAdmin()" class="px-4 py-2 bg-blue-900 text-white rounded-xl text-sm font-semibold">Buka</button>
+        <h2 class="text-base font-bold text-slate-800 mb-1">Akses Khusus Admin</h2>
+        <p class="text-xs text-slate-500 mb-4">Masukkan PIN admin untuk melihat QR harian, kontrol absen, dan rekap.</p>
+        <div class="max-w-xs mx-auto space-y-2.5">
+          <input type="password" id="adminPinInput" placeholder="Masukkan PIN Admin" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-center font-mono tracking-widest focus:ring-2 focus:ring-blue-600 focus:outline-none" onkeydown="if(event.key==='Enter') unlockAdmin()" />
+          <button onclick="unlockAdmin()" class="w-full px-4 py-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-sm font-semibold">Buka Panel Admin</button>
         </div>
-        <p id="pinError" class="text-xs text-rose-600 mt-2 hidden">PIN salah.</p>
+        <p id="pinError" class="text-xs text-rose-600 mt-2 hidden">PIN admin salah.</p>
       </div>
 
       <!-- Konten Admin -->
       <div id="adminPanel" class="hidden space-y-4">
-        <!-- Token & QR Harian -->
+        <!-- Token & QR Otomatis -->
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
           <div class="flex flex-col sm:flex-row items-center gap-5">
             <div id="qrContainer" class="p-3 bg-white border border-slate-200 rounded-xl shrink-0"></div>
             <div class="flex-1 text-center sm:text-left space-y-2">
-              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Token Apel Hari Ini</div>
-              <div id="dailyTokenDisplay" class="text-3xl font-mono font-bold text-blue-900">LPKA-000</div>
-              <p class="text-xs text-slate-500">Bagikan token atau tampilkan QR ini di lobi saat apel pagi berlangsung.</p>
-              <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
-                <button onclick="regenerateToken()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold">Ganti Token</button>
-                <button onclick="lockAdmin()" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Kunci Panel</button>
+              <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Token Live Apel</span>
+                <span id="qrCountdown" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Berubah dlm 60d</span>
+              </div>
+              <div id="dailyTokenDisplay" class="text-3xl font-mono font-bold text-blue-900">LPKA-XXXXX</div>
+              <p class="text-xs text-slate-500">Kode QR & token berubah otomatis setiap 60 detik agar tidak bisa disebarkan lewat screenshot.</p>
+              <div class="pt-1">
+                <button onclick="lockAdmin()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold">Kunci Panel Admin</button>
               </div>
             </div>
           </div>
@@ -143,7 +145,10 @@
 
         <!-- Pengaturan Jadwal & Override -->
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-          <h3 class="text-sm font-bold text-slate-800">Kontrol Akses Absen</h3>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800">Kontrol Akses Absen</h3>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Sheets Terhubung</span>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Mode Absen</label>
@@ -163,14 +168,14 @@
             </div>
           </div>
           <p class="text-[11px] text-slate-500">
-            Titik GPS default: LPKA Kelas II Yogyakarta (<code>-7.9693, 110.6025</code>, radius 50 meter). Data tersimpan di browser perangkat ini (<code>localStorage</code>).
+            Titik GPS: LPKA Kelas II Yogyakarta (<code>-7.9693, 110.6025</code>, radius 50m). Setiap absen otomatis dikirim ke tab bulan berjalan di Google Sheets.
           </p>
         </div>
 
-        <!-- Tabel Rekap -->
+        <!-- Tabel Rekap Lokal -->
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-slate-800">Rekap Absensi</h3>
+            <h3 class="text-sm font-bold text-slate-800">Rekap Lokal Perangkat</h3>
             <div class="flex flex-wrap gap-2">
               <input type="date" id="filterDate" onchange="renderRecap()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
               <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold">Export CSV</button>
@@ -200,6 +205,16 @@
   </div>
 
   <script>
+    // === KONFIGURASI UTAMA ===
+    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzHoNnQk1YCnhU_kQFFART08TV6S8uTuy3S8K9PNRGZws9lORyltnDUUlQWQX04_BEX/exec";
+    const ADMIN_PIN = "1234"; // Ganti dengan PIN rahasia admin
+    const QR_ROTATE_SECONDS = 60; // QR & Token berganti tiap 60 detik
+    const QR_SECRET = "LPKA-MAGANG-2026";
+
+    const TARGET_LAT = -7.9693;
+    const TARGET_LNG = 110.6025;
+    const MAX_RADIUS_M = 50;
+
     const INTERNS = [
       { no: 1, name: "Hepy Vevian Nur S", formasi: "Psikolog", bg: "bg-emerald-50/70" },
       { no: 2, name: "Ayu Arrum Azzahra", formasi: "Psikolog", bg: "bg-emerald-50/70" },
@@ -214,27 +229,70 @@
       { no: 11, name: "Kintaka S", formasi: "Musik", bg: "bg-zinc-100/70" }
     ];
 
-    const TARGET_LAT = -7.9693;
-    const TARGET_LNG = 110.6025;
-    const MAX_RADIUS_M = 50;
-    const ADMIN_PIN = "1234";
-
-    const STORAGE_LOGS = "lpka_magang_logs_v1";
-    const STORAGE_SETTINGS = "lpka_magang_settings_v1";
-    const STORAGE_TOKEN = "lpka_magang_token_v1";
-    const STORAGE_DEVICE = "lpka_magang_device_v1";
+    const STORAGE_LOGS = "lpka_magang_logs_v2";
+    const STORAGE_SETTINGS = "lpka_magang_settings_v2";
+    const STORAGE_DEVICE = "lpka_magang_device_v2";
 
     let currentDistance = null;
     let isAdminUnlocked = false;
-    let qrInstance = null;
-
-    function getTodayStr() {
-      const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
-      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    }
+    let lastRenderedToken = "";
 
     function getWibNow() {
       return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+    }
+
+    function getTodayStr() {
+      const d = getWibNow();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    // Generator Token Dinamis (berubah setiap QR_ROTATE_SECONDS)
+    function getLiveToken(offsetSlots = 0) {
+      const slot = Math.floor(Date.now() / (QR_ROTATE_SECONDS * 1000)) + offsetSlots;
+      const raw = `${QR_SECRET}-${slot}`;
+      let hash = 0;
+      for (let i = 0; i < raw.length; i++) {
+        hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+        hash |= 0;
+      }
+      const code = Math.abs(hash).toString(36).toUpperCase().slice(0, 5).padEnd(5, "X");
+      return `LPKA-${code}`;
+    }
+
+    function isTokenValid(input) {
+      const norm = input.trim().toUpperCase();
+      return norm === getLiveToken(0) || norm === getLiveToken(-1);
+    }
+
+    function renderTokenQR(force = false) {
+      const tok = getLiveToken(0);
+      const secElapsed = Math.floor(Date.now() / 1000) % QR_ROTATE_SECONDS;
+      const secLeft = QR_ROTATE_SECONDS - secElapsed;
+      const cdEl = document.getElementById("qrCountdown");
+      if (cdEl) cdEl.textContent = `Berubah dlm ${secLeft}d`;
+
+      if (!force && tok === lastRenderedToken) return;
+      lastRenderedToken = tok;
+
+      document.getElementById("dailyTokenDisplay").textContent = tok;
+      const container = document.getElementById("qrContainer");
+      container.innerHTML = "";
+      new QRCode(container, {
+        text: tok,
+        width: 128,
+        height: 128,
+        colorDark: "#1e3a8a",
+        colorLight: "#ffffff"
+      });
+    }
+
+    async function sendToGoogleSheet(record) {
+      await fetch(GAS_WEB_APP_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(record)
+      });
     }
 
     function getSettings() {
@@ -256,36 +314,6 @@
       return JSON.parse(localStorage.getItem(STORAGE_LOGS) || "[]");
     }
 
-    function getOrCreateToken() {
-      const today = getTodayStr();
-      const saved = JSON.parse(localStorage.getItem(STORAGE_TOKEN) || "null");
-      if (saved && saved.date === today) return saved.token;
-      const newTok = "LPKA-" + Math.floor(100 + Math.random() * 900);
-      localStorage.setItem(STORAGE_TOKEN, JSON.stringify({ date: today, token: newTok }));
-      return newTok;
-    }
-
-    function regenerateToken() {
-      const today = getTodayStr();
-      const newTok = "LPKA-" + Math.floor(100 + Math.random() * 900);
-      localStorage.setItem(STORAGE_TOKEN, JSON.stringify({ date: today, token: newTok }));
-      renderTokenQR();
-    }
-
-    function renderTokenQR() {
-      const tok = getOrCreateToken();
-      document.getElementById("dailyTokenDisplay").textContent = tok;
-      const container = document.getElementById("qrContainer");
-      container.innerHTML = "";
-      qrInstance = new QRCode(container, {
-        text: tok,
-        width: 120,
-        height: 120,
-        colorDark: "#1e3a8a",
-        colorLight: "#ffffff"
-      });
-    }
-
     function isAttendanceOpen() {
       const s = getSettings();
       if (s.overrideMode === "open") return { open: true, label: "DIBUKA MANUAL" };
@@ -294,18 +322,16 @@
       const curMin = now.getHours() * 60 + now.getMinutes();
       const [oh, om] = s.openTime.split(":").map(Number);
       const [ch, cm] = s.closeTime.split(":").map(Number);
-      const openMin = oh * 60 + om;
-      const closeMin = ch * 60 + cm;
-      const open = curMin >= openMin && curMin <= closeMin;
+      const open = curMin >= (oh * 60 + om) && curMin <= (ch * 60 + cm);
       return { open, label: open ? "ABSEN DIBUKA" : "ABSEN DITUTUP" };
     }
 
     function updateClock() {
       const now = getWibNow();
-      const timeStr = now.toTimeString().slice(0, 8) + " WIB";
-      const dateStr = now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-      document.getElementById("liveClock").textContent = timeStr;
-      document.getElementById("liveDate").textContent = dateStr;
+      document.getElementById("liveClock").textContent = now.toTimeString().slice(0, 8) + " WIB";
+      document.getElementById("liveDate").textContent = now.toLocaleDateString("id-ID", {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      });
 
       const s = getSettings();
       document.getElementById("scheduleLabel").textContent = `${s.openTime} – ${s.closeTime} WIB`;
@@ -316,6 +342,8 @@
       badge.className = st.open
         ? "px-2.5 py-1 rounded-full font-semibold bg-emerald-400 text-slate-900"
         : "px-2.5 py-1 rounded-full font-semibold bg-rose-400 text-white";
+
+      if (isAdminUnlocked) renderTokenQR();
     }
 
     function haversine(lat1, lon1, lat2, lon2) {
@@ -332,7 +360,7 @@
       const el = document.getElementById("gpsStatus");
       if (sim) {
         currentDistance = 12;
-        el.innerHTML = `<span class="text-emerald-700 font-semibold">Mode Uji Coba aktif: simulasi jarak 12 meter (di dalam radius).</span>`;
+        el.innerHTML = `<span class="text-emerald-700 font-semibold">Mode Uji Coba aktif: simulasi jarak 12 meter (dalam radius).</span>`;
       } else if (currentDistance !== null) {
         const ok = currentDistance <= MAX_RADIUS_M;
         el.innerHTML = ok
@@ -375,17 +403,19 @@
       el.textContent = msg;
     }
 
-    function submitAbsen(e) {
+    async function submitAbsen(e) {
       e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+
       const win = isAttendanceOpen();
       if (!win.open) {
-        showAlert("Absen apel sedang ditutup. Silakan hubungi admin jika ada keperluan.", false);
+        showAlert("Absen apel sedang ditutup. Hubungi admin jika ada keperluan.", false);
         return;
       }
 
       const sim = document.getElementById("simMode").checked;
       if (!sim && (currentDistance === null || currentDistance > MAX_RADIUS_M)) {
-        showAlert("Lokasi belum valid atau di luar radius 50 meter. Klik Cek Lokasi atau aktifkan Mode Uji Coba untuk simulasi.", false);
+        showAlert("Lokasi belum valid atau di luar radius 50 meter. Klik Cek Lokasi atau aktifkan Mode Uji Coba.", false);
         return;
       }
 
@@ -393,10 +423,9 @@
       const status = document.getElementById("internStatus").value;
       const note = document.getElementById("internNote").value.trim();
       const tokenInput = document.getElementById("inputToken").value.trim().toUpperCase();
-      const validToken = getOrCreateToken();
 
-      if (tokenInput !== validToken) {
-        showAlert("Token harian salah. Cek token di Panel Admin.", false);
+      if (!isTokenValid(tokenInput)) {
+        showAlert("Token QR tidak valid atau sudah kedaluwarsa. Lihat token terbaru di layar admin.", false);
         return;
       }
 
@@ -409,33 +438,45 @@
 
       const deviceRecord = JSON.parse(localStorage.getItem(STORAGE_DEVICE) || "{}");
       if (!sim && deviceRecord[today] && deviceRecord[today] !== name) {
-        showAlert(`Perangkat ini sudah digunakan oleh ${deviceRecord[today]} hari ini (proteksi anti-titip absen).`, false);
+        showAlert(`Perangkat ini sudah dipakai ${deviceRecord[today]} hari ini (anti-titip absen).`, false);
         return;
       }
 
       const intern = INTERNS.find(i => i.name === name);
-      const now = getWibNow();
-      const timeStr = now.toTimeString().slice(0, 8);
-      logs.push({
+      const timeStr = getWibNow().toTimeString().slice(0, 8);
+      const record = {
         date: today,
         time: timeStr,
         name,
         formasi: intern ? intern.formasi : "-",
         status,
         distance: sim ? "Simulasi (12 m)" : Math.round(currentDistance) + " m",
+        token: tokenInput,
         note: note || "-"
-      });
-      localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
-      if (!sim) {
-        deviceRecord[today] = name;
-        localStorage.setItem(STORAGE_DEVICE, JSON.stringify(deviceRecord));
-      }
+      };
 
-      document.getElementById("absenForm").reset();
-      toggleNote();
-      showAlert(`Berhasil! Absen ${status} untuk ${name} tercatat pukul ${timeStr} WIB.`, true);
-      renderTodayList();
-      renderRecap();
+      btn.disabled = true;
+      btn.textContent = "Mengirim ke Google Sheets...";
+
+      try {
+        await sendToGoogleSheet(record);
+        logs.push(record);
+        localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
+        if (!sim) {
+          deviceRecord[today] = name;
+          localStorage.setItem(STORAGE_DEVICE, JSON.stringify(deviceRecord));
+        }
+        document.getElementById("absenForm").reset();
+        toggleNote();
+        showAlert(`Berhasil! Absen ${status} untuk ${name} tercatat pukul ${timeStr} WIB & terkirim ke Google Sheets.`, true);
+        renderTodayList();
+        renderRecap();
+      } catch (err) {
+        showAlert("Gagal mengirim ke server Google Sheets. Periksa koneksi internet lalu coba lagi.", false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Kirim Absen Apel";
+      }
     }
 
     function renderTodayList() {
@@ -444,7 +485,7 @@
       document.getElementById("todayCountBadge").textContent = `${logs.length} / ${INTERNS.length}`;
       const el = document.getElementById("todayList");
       if (logs.length === 0) {
-        el.innerHTML = '<div class="py-4 text-center text-slate-400">Belum ada yang absen hari ini.</div>';
+        el.innerHTML = '<div class="py-4 text-center text-slate-400">Belum ada yang absen hari ini di perangkat ini.</div>';
         return;
       }
       el.innerHTML = logs.map(l => `
@@ -505,7 +546,7 @@
 
     function clearAllData() {
       const targetDate = document.getElementById("filterDate").value || getTodayStr();
-      if (!confirm(`Hapus semua data absen tanggal ${targetDate}?`)) return;
+      if (!confirm(`Hapus data lokal tanggal ${targetDate}? (Data di Google Sheets tidak terhapus)`)) return;
       const filtered = getLogs().filter(l => l.date !== targetDate);
       localStorage.setItem(STORAGE_LOGS, JSON.stringify(filtered));
       const dev = JSON.parse(localStorage.getItem(STORAGE_DEVICE) || "{}");
@@ -522,7 +563,7 @@
       document.getElementById("tabBtnUser").className = (isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
       document.getElementById("tabBtnAdmin").className = (!isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
       if (!isUser && isAdminUnlocked) {
-        renderTokenQR();
+        renderTokenQR(true);
         renderRecap();
       }
     }
@@ -534,7 +575,7 @@
         document.getElementById("adminLockCard").classList.add("hidden");
         document.getElementById("adminPanel").classList.remove("hidden");
         document.getElementById("pinError").classList.add("hidden");
-        renderTokenQR();
+        renderTokenQR(true);
         renderRecap();
       } else {
         document.getElementById("pinError").classList.remove("hidden");
@@ -562,7 +603,6 @@
       document.getElementById("openTime").value = s.openTime;
       document.getElementById("closeTime").value = s.closeTime;
       document.getElementById("filterDate").value = getTodayStr();
-      getOrCreateToken();
       updateClock();
       setInterval(updateClock, 1000);
       renderTodayList();
