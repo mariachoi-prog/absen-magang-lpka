@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Absen Apel Anak Magang - LPKA Kelas II Yogyakarta</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .tab-active { background: #1e3a8a; color: #ffffff; }
+    .tab-inactive { background: #f1f5f9; color: #475569; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+  <div class="max-w-3xl mx-auto px-4 py-6">
+    <!-- Header (Tanpa Logo) -->
+    <div class="bg-blue-900 text-white rounded-2xl p-5 shadow-md mb-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">Absen Apel Anak Magang</h1>
+          <p class="text-blue-200 text-sm">LPKA Kelas II Yogyakarta</p>
+        </div>
+        <div class="text-left sm:text-right">
+          <div id="liveClock" class="text-2xl font-mono font-bold">00:00:00 WIB</div>
+          <div id="liveDate" class="text-xs text-blue-200">-</div>
+        </div>
+      </div>
+      <div class="mt-3 pt-3 border-t border-blue-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span id="windowStatusBadge" class="px-2.5 py-1 rounded-full font-semibold bg-amber-400 text-slate-900">
+          Memeriksa status...
+        </span>
+        <span class="text-blue-200">Jadwal: <b id="scheduleLabel">06:30 – 07:45 WIB</b> · Radius: <b>50 m</b></span>
+      </div>
+    </div>
+
+    <!-- Navigasi Tab -->
+    <div class="grid grid-cols-2 gap-2 mb-4">
+      <button id="tabBtnUser" onclick="switchTab('user')" class="tab-active py-2.5 rounded-xl font-semibold text-sm transition">
+        Form Absen Peserta
+      </button>
+      <button id="tabBtnAdmin" onclick="switchTab('admin')" class="tab-inactive py-2.5 rounded-xl font-semibold text-sm transition">
+        Panel & Rekap Admin
+      </button>
+    </div>
+
+    <!-- TAB 1: FORM ABSEN PESERTA -->
+    <div id="tabUser" class="space-y-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <!-- Info Lokasi -->
+        <div class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 mb-4">
+          <div class="text-xs space-y-1">
+            <div class="font-semibold text-slate-700">Status Lokasi (GPS)</div>
+            <div id="gpsStatus" class="text-slate-500">Belum dicek. Klik tombol "Cek Lokasi".</div>
+            <label class="inline-flex items-center gap-1.5 mt-1 cursor-pointer select-none">
+              <input type="checkbox" id="simMode" class="rounded border-slate-300 text-blue-700" onchange="updateGpsUI()" />
+              <span class="text-slate-600">Mode Uji Coba (simulasi dalam radius 50m)</span>
+            </label>
+          </div>
+          <button type="button" onclick="checkLocation()" class="shrink-0 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg">
+            Cek Lokasi
+          </button>
+        </div>
+
+        <form id="absenForm" onsubmit="submitAbsen(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Peserta Magang</label>
+            <select id="internName" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white">
+              <option value="">-- Pilih Nama Anda --</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Status Kehadiran</label>
+              <select id="internStatus" required onchange="toggleNote()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white">
+                <option value="Hadir">Hadir</option>
+                <option value="Terlambat">Terlambat</option>
+                <option value="Izin">Izin</option>
+                <option value="Sakit">Sakit</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Token Harian</label>
+              <input type="text" id="inputToken" required placeholder="Contoh: LPKA-123" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm uppercase font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <div id="noteWrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan (opsional untuk Izin/Sakit/Terlambat)</label>
+            <input type="text" id="internNote" placeholder="Contoh: Surat izin / alasan" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+          </div>
+
+          <button type="submit" id="submitBtn" class="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm transition">
+            Kirim Absen Apel
+          </button>
+        </form>
+
+        <div id="formAlert" class="hidden mt-4 p-3 rounded-xl text-xs font-medium"></div>
+      </div>
+
+      <!-- Daftar yang Sudah Absen Hari Ini -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-bold text-slate-800">Kehadiran Hari Ini</h2>
+          <span id="todayCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800">0 / 11</span>
+        </div>
+        <div id="todayList" class="divide-y divide-slate-100 text-xs"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: PANEL & REKAP ADMIN -->
+    <div id="tabAdmin" class="hidden space-y-4">
+      <!-- Login PIN Admin -->
+      <div id="adminLockCard" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center">
+        <h2 class="text-base font-bold text-slate-800 mb-1">Akses Admin</h2>
+        <p class="text-xs text-slate-500 mb-4">Masukkan PIN admin (default: <b>1234</b>)</p>
+        <div class="flex justify-center gap-2 max-w-xs mx-auto">
+          <input type="password" id="adminPinInput" placeholder="PIN" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-center font-mono tracking-widest focus:ring-2 focus:ring-blue-600 focus:outline-none" onkeydown="if(event.key==='Enter') unlockAdmin()" />
+          <button onclick="unlockAdmin()" class="px-4 py-2 bg-blue-900 text-white rounded-xl text-sm font-semibold">Buka</button>
+        </div>
+        <p id="pinError" class="text-xs text-rose-600 mt-2 hidden">PIN salah.</p>
+      </div>
+
+      <!-- Konten Admin -->
+      <div id="adminPanel" class="hidden space-y-4">
+        <!-- Token & QR Harian -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+          <div class="flex flex-col sm:flex-row items-center gap-5">
+            <div id="qrContainer" class="p-3 bg-white border border-slate-200 rounded-xl shrink-0"></div>
+            <div class="flex-1 text-center sm:text-left space-y-2">
+              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Token Apel Hari Ini</div>
+              <div id="dailyTokenDisplay" class="text-3xl font-mono font-bold text-blue-900">LPKA-000</div>
+              <p class="text-xs text-slate-500">Bagikan token atau tampilkan QR ini di lobi saat apel pagi berlangsung.</p>
+              <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
+                <button onclick="regenerateToken()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold">Ganti Token</button>
+                <button onclick="lockAdmin()" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Kunci Panel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pengaturan Jadwal & Override -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+          <h3 class="text-sm font-bold text-slate-800">Kontrol Akses Absen</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Mode Absen</label>
+              <select id="overrideMode" onchange="saveSettings()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
+                <option value="auto">Otomatis (sesuai jam)</option>
+                <option value="open">Buka Manual (paksa buka)</option>
+                <option value="closed">Tutup Manual (paksa tutup)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Jam Buka (WIB)</label>
+              <input type="time" id="openTime" onchange="saveSettings()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Jam Tutup (WIB)</label>
+              <input type="time" id="closeTime" onchange="saveSettings()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">
+            Titik GPS default: LPKA Kelas II Yogyakarta (<code>-7.9693, 110.6025</code>, radius 50 meter). Data tersimpan di browser perangkat ini (<code>localStorage</code>).
+          </p>
+        </div>
+
+        <!-- Tabel Rekap -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-800">Rekap Absensi</h3>
+            <div class="flex flex-wrap gap-2">
+              <input type="date" id="filterDate" onchange="renderRecap()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+              <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold">Export CSV</button>
+              <button onclick="clearAllData()" class="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-semibold">Reset Hari Ini</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-700 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-3">No</th>
+                  <th class="py-2.5 px-3">Nama</th>
+                  <th class="py-2.5 px-3">Formasi</th>
+                  <th class="py-2.5 px-3">Status</th>
+                  <th class="py-2.5 px-3">Waktu</th>
+                  <th class="py-2.5 px-3">Jarak</th>
+                  <th class="py-2.5 px-3">Catatan</th>
+                </tr>
+              </thead>
+              <tbody id="recapTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const INTERNS = [
+      { no: 1, name: "Hepy Vevian Nur S", formasi: "Psikolog", bg: "bg-emerald-50/70" },
+      { no: 2, name: "Ayu Arrum Azzahra", formasi: "Psikolog", bg: "bg-emerald-50/70" },
+      { no: 3, name: "Isabella Maya Novitri", formasi: "Psikolog", bg: "bg-emerald-50/70" },
+      { no: 4, name: "Rati Perwasih", formasi: "Kehumasan", bg: "bg-amber-50/70" },
+      { no: 5, name: "Meliya Sulistia N", formasi: "Kehumasan", bg: "bg-amber-50/70" },
+      { no: 6, name: "Nadia Puspita Rini", formasi: "Kehumasan", bg: "bg-amber-50/70" },
+      { no: 7, name: "Maryamasepti Putri W", formasi: "Keuangan", bg: "bg-slate-100/80" },
+      { no: 8, name: "Machmuth Cipto P", formasi: "Perawat", bg: "bg-rose-50/70" },
+      { no: 9, name: "Nia Purwanti", formasi: "Pertanian", bg: "bg-green-50/70" },
+      { no: 10, name: "Dima Akhirna", formasi: "Perikanan", bg: "bg-green-50/70" },
+      { no: 11, name: "Kintaka S", formasi: "Musik", bg: "bg-zinc-100/70" }
+    ];
+
+    const TARGET_LAT = -7.9693;
+    const TARGET_LNG = 110.6025;
+    const MAX_RADIUS_M = 50;
+    const ADMIN_PIN = "1234";
+
+    const STORAGE_LOGS = "lpka_magang_logs_v1";
+    const STORAGE_SETTINGS = "lpka_magang_settings_v1";
+    const STORAGE_TOKEN = "lpka_magang_token_v1";
+    const STORAGE_DEVICE = "lpka_magang_device_v1";
+
+    let currentDistance = null;
+    let isAdminUnlocked = false;
+    let qrInstance = null;
+
+    function getTodayStr() {
+      const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function getWibNow() {
+      return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
+    }
+
+    function getSettings() {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_SETTINGS) || "null");
+      return saved || { overrideMode: "auto", openTime: "06:30", closeTime: "07:45" };
+    }
+
+    function saveSettings() {
+      const s = {
+        overrideMode: document.getElementById("overrideMode").value,
+        openTime: document.getElementById("openTime").value || "06:30",
+        closeTime: document.getElementById("closeTime").value || "07:45"
+      };
+      localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(s));
+      updateClock();
+    }
+
+    function getLogs() {
+      return JSON.parse(localStorage.getItem(STORAGE_LOGS) || "[]");
+    }
+
+    function getOrCreateToken() {
+      const today = getTodayStr();
+      const saved = JSON.parse(localStorage.getItem(STORAGE_TOKEN) || "null");
+      if (saved && saved.date === today) return saved.token;
+      const newTok = "LPKA-" + Math.floor(100 + Math.random() * 900);
+      localStorage.setItem(STORAGE_TOKEN, JSON.stringify({ date: today, token: newTok }));
+      return newTok;
+    }
+
+    function regenerateToken() {
+      const today = getTodayStr();
+      const newTok = "LPKA-" + Math.floor(100 + Math.random() * 900);
+      localStorage.setItem(STORAGE_TOKEN, JSON.stringify({ date: today, token: newTok }));
+      renderTokenQR();
+    }
+
+    function renderTokenQR() {
+      const tok = getOrCreateToken();
+      document.getElementById("dailyTokenDisplay").textContent = tok;
+      const container = document.getElementById("qrContainer");
+      container.innerHTML = "";
+      qrInstance = new QRCode(container, {
+        text: tok,
+        width: 120,
+        height: 120,
+        colorDark: "#1e3a8a",
+        colorLight: "#ffffff"
+      });
+    }
+
+    function isAttendanceOpen() {
+      const s = getSettings();
+      if (s.overrideMode === "open") return { open: true, label: "DIBUKA MANUAL" };
+      if (s.overrideMode === "closed") return { open: false, label: "DITUTUP MANUAL" };
+      const now = getWibNow();
+      const curMin = now.getHours() * 60 + now.getMinutes();
+      const [oh, om] = s.openTime.split(":").map(Number);
+      const [ch, cm] = s.closeTime.split(":").map(Number);
+      const openMin = oh * 60 + om;
+      const closeMin = ch * 60 + cm;
+      const open = curMin >= openMin && curMin <= closeMin;
+      return { open, label: open ? "ABSEN DIBUKA" : "ABSEN DITUTUP" };
+    }
+
+    function updateClock() {
+      const now = getWibNow();
+      const timeStr = now.toTimeString().slice(0, 8) + " WIB";
+      const dateStr = now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      document.getElementById("liveClock").textContent = timeStr;
+      document.getElementById("liveDate").textContent = dateStr;
+
+      const s = getSettings();
+      document.getElementById("scheduleLabel").textContent = `${s.openTime} – ${s.closeTime} WIB`;
+
+      const st = isAttendanceOpen();
+      const badge = document.getElementById("windowStatusBadge");
+      badge.textContent = st.label;
+      badge.className = st.open
+        ? "px-2.5 py-1 rounded-full font-semibold bg-emerald-400 text-slate-900"
+        : "px-2.5 py-1 rounded-full font-semibold bg-rose-400 text-white";
+    }
+
+    function haversine(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = x => (x * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function updateGpsUI() {
+      const sim = document.getElementById("simMode").checked;
+      const el = document.getElementById("gpsStatus");
+      if (sim) {
+        currentDistance = 12;
+        el.innerHTML = `<span class="text-emerald-700 font-semibold">Mode Uji Coba aktif: simulasi jarak 12 meter (di dalam radius).</span>`;
+      } else if (currentDistance !== null) {
+        const ok = currentDistance <= MAX_RADIUS_M;
+        el.innerHTML = ok
+          ? `<span class="text-emerald-700 font-semibold">Valid: ${Math.round(currentDistance)} m dari titik apel.</span>`
+          : `<span class="text-rose-600 font-semibold">Di luar radius: ${Math.round(currentDistance)} m (maks ${MAX_RADIUS_M} m).</span>`;
+      } else {
+        el.textContent = 'Belum dicek. Klik tombol "Cek Lokasi".';
+      }
+    }
+
+    function checkLocation() {
+      const el = document.getElementById("gpsStatus");
+      if (!navigator.geolocation) {
+        el.innerHTML = '<span class="text-rose-600">Browser tidak mendukung GPS.</span>';
+        return;
+      }
+      el.textContent = "Mendeteksi lokasi...";
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          currentDistance = haversine(pos.coords.latitude, pos.coords.longitude, TARGET_LAT, TARGET_LNG);
+          document.getElementById("simMode").checked = false;
+          updateGpsUI();
+        },
+        () => {
+          el.innerHTML = '<span class="text-rose-600">Gagal mendapatkan GPS. Pastikan izin lokasi aktif.</span>';
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function toggleNote() {
+      const st = document.getElementById("internStatus").value;
+      document.getElementById("noteWrap").classList.toggle("hidden", st === "Hadir");
+    }
+
+    function showAlert(msg, ok) {
+      const el = document.getElementById("formAlert");
+      el.classList.remove("hidden", "bg-emerald-50", "text-emerald-800", "border-emerald-200", "bg-rose-50", "text-rose-800", "border-rose-200");
+      el.classList.add("border", ...(ok ? ["bg-emerald-50", "text-emerald-800", "border-emerald-200"] : ["bg-rose-50", "text-rose-800", "border-rose-200"]));
+      el.textContent = msg;
+    }
+
+    function submitAbsen(e) {
+      e.preventDefault();
+      const win = isAttendanceOpen();
+      if (!win.open) {
+        showAlert("Absen apel sedang ditutup. Silakan hubungi admin jika ada keperluan.", false);
+        return;
+      }
+
+      const sim = document.getElementById("simMode").checked;
+      if (!sim && (currentDistance === null || currentDistance > MAX_RADIUS_M)) {
+        showAlert("Lokasi belum valid atau di luar radius 50 meter. Klik Cek Lokasi atau aktifkan Mode Uji Coba untuk simulasi.", false);
+        return;
+      }
+
+      const name = document.getElementById("internName").value;
+      const status = document.getElementById("internStatus").value;
+      const note = document.getElementById("internNote").value.trim();
+      const tokenInput = document.getElementById("inputToken").value.trim().toUpperCase();
+      const validToken = getOrCreateToken();
+
+      if (tokenInput !== validToken) {
+        showAlert("Token harian salah. Cek token di Panel Admin.", false);
+        return;
+      }
+
+      const today = getTodayStr();
+      const logs = getLogs();
+      if (logs.some(l => l.date === today && l.name === name)) {
+        showAlert(`${name} sudah tercatat absen hari ini.`, false);
+        return;
+      }
+
+      const deviceRecord = JSON.parse(localStorage.getItem(STORAGE_DEVICE) || "{}");
+      if (!sim && deviceRecord[today] && deviceRecord[today] !== name) {
+        showAlert(`Perangkat ini sudah digunakan oleh ${deviceRecord[today]} hari ini (proteksi anti-titip absen).`, false);
+        return;
+      }
+
+      const intern = INTERNS.find(i => i.name === name);
+      const now = getWibNow();
+      const timeStr = now.toTimeString().slice(0, 8);
+      logs.push({
+        date: today,
+        time: timeStr,
+        name,
+        formasi: intern ? intern.formasi : "-",
+        status,
+        distance: sim ? "Simulasi (12 m)" : Math.round(currentDistance) + " m",
+        note: note || "-"
+      });
+      localStorage.setItem(STORAGE_LOGS, JSON.stringify(logs));
+      if (!sim) {
+        deviceRecord[today] = name;
+        localStorage.setItem(STORAGE_DEVICE, JSON.stringify(deviceRecord));
+      }
+
+      document.getElementById("absenForm").reset();
+      toggleNote();
+      showAlert(`Berhasil! Absen ${status} untuk ${name} tercatat pukul ${timeStr} WIB.`, true);
+      renderTodayList();
+      renderRecap();
+    }
+
+    function renderTodayList() {
+      const today = getTodayStr();
+      const logs = getLogs().filter(l => l.date === today);
+      document.getElementById("todayCountBadge").textContent = `${logs.length} / ${INTERNS.length}`;
+      const el = document.getElementById("todayList");
+      if (logs.length === 0) {
+        el.innerHTML = '<div class="py-4 text-center text-slate-400">Belum ada yang absen hari ini.</div>';
+        return;
+      }
+      el.innerHTML = logs.map(l => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-semibold text-slate-800">${l.name}</div>
+            <div class="text-[11px] text-slate-500">${l.formasi} · ${l.time} WIB</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+            l.status === 'Hadir' ? 'bg-emerald-100 text-emerald-800' :
+            l.status === 'Terlambat' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
+          }">${l.status}</span>
+        </div>
+      `).join("");
+    }
+
+    function renderRecap() {
+      const targetDate = document.getElementById("filterDate").value || getTodayStr();
+      const logs = getLogs().filter(l => l.date === targetDate);
+      const tbody = document.getElementById("recapTableBody");
+      tbody.innerHTML = INTERNS.map(i => {
+        const rec = logs.find(l => l.name === i.name);
+        return `
+          <tr class="${i.bg}">
+            <td class="py-2 px-3">${i.no}</td>
+            <td class="py-2 px-3 font-medium">${i.name}</td>
+            <td class="py-2 px-3">${i.formasi}</td>
+            <td class="py-2 px-3 font-semibold">${rec ? rec.status : '<span class="text-slate-400">Belum</span>'}</td>
+            <td class="py-2 px-3 font-mono">${rec ? rec.time : '-'}</td>
+            <td class="py-2 px-3">${rec ? rec.distance : '-'}</td>
+            <td class="py-2 px-3">${rec ? rec.note : '-'}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function exportCSV() {
+      const targetDate = document.getElementById("filterDate").value || getTodayStr();
+      const logs = getLogs().filter(l => l.date === targetDate);
+      const rows = [["No", "Tanggal", "Nama", "Formasi", "Status", "Waktu WIB", "Jarak", "Catatan"]];
+      INTERNS.forEach(i => {
+        const rec = logs.find(l => l.name === i.name);
+        rows.push([
+          i.no, targetDate, i.name, i.formasi,
+          rec ? rec.status : "Belum Absen",
+          rec ? rec.time : "-",
+          rec ? rec.distance : "-",
+          rec ? rec.note : "-"
+        ]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `rekap-absen-magang-${targetDate}.csv`;
+      a.click();
+    }
+
+    function clearAllData() {
+      const targetDate = document.getElementById("filterDate").value || getTodayStr();
+      if (!confirm(`Hapus semua data absen tanggal ${targetDate}?`)) return;
+      const filtered = getLogs().filter(l => l.date !== targetDate);
+      localStorage.setItem(STORAGE_LOGS, JSON.stringify(filtered));
+      const dev = JSON.parse(localStorage.getItem(STORAGE_DEVICE) || "{}");
+      delete dev[targetDate];
+      localStorage.setItem(STORAGE_DEVICE, JSON.stringify(dev));
+      renderTodayList();
+      renderRecap();
+    }
+
+    function switchTab(tab) {
+      const isUser = tab === "user";
+      document.getElementById("tabUser").classList.toggle("hidden", !isUser);
+      document.getElementById("tabAdmin").classList.toggle("hidden", isUser);
+      document.getElementById("tabBtnUser").className = (isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
+      document.getElementById("tabBtnAdmin").className = (!isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
+      if (!isUser && isAdminUnlocked) {
+        renderTokenQR();
+        renderRecap();
+      }
+    }
+
+    function unlockAdmin() {
+      const pin = document.getElementById("adminPinInput").value;
+      if (pin === ADMIN_PIN) {
+        isAdminUnlocked = true;
+        document.getElementById("adminLockCard").classList.add("hidden");
+        document.getElementById("adminPanel").classList.remove("hidden");
+        document.getElementById("pinError").classList.add("hidden");
+        renderTokenQR();
+        renderRecap();
+      } else {
+        document.getElementById("pinError").classList.remove("hidden");
+      }
+    }
+
+    function lockAdmin() {
+      isAdminUnlocked = false;
+      document.getElementById("adminPinInput").value = "";
+      document.getElementById("adminPanel").classList.add("hidden");
+      document.getElementById("adminLockCard").classList.remove("hidden");
+    }
+
+    // Init
+    (function init() {
+      const select = document.getElementById("internName");
+      INTERNS.forEach(i => {
+        const opt = document.createElement("option");
+        opt.value = i.name;
+        opt.textContent = `${i.no}. ${i.name} (${i.formasi})`;
+        select.appendChild(opt);
+      });
+      const s = getSettings();
+      document.getElementById("overrideMode").value = s.overrideMode;
+      document.getElementById("openTime").value = s.openTime;
+      document.getElementById("closeTime").value = s.closeTime;
+      document.getElementById("filterDate").value = getTodayStr();
+      getOrCreateToken();
+      updateClock();
+      setInterval(updateClock, 1000);
+      renderTodayList();
+      renderRecap();
+    })();
+  </script>
+</body>
+</html>
