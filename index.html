@@ -6,11 +6,13 @@
   <title>Absen Apel Anak Magang - LPKA Kelas II Yogyakarta</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
     .tab-active { background: #1e3a8a; color: #ffffff; }
     .tab-inactive { background: #f1f5f9; color: #475569; }
+    #qrReader video { border-radius: 12px; width: 100% !important; }
   </style>
 </head>
 <body class="bg-slate-100 min-h-screen text-slate-800">
@@ -31,119 +33,136 @@
         <span id="windowStatusBadge" class="px-2.5 py-1 rounded-full font-semibold bg-amber-400 text-slate-900">
           Memeriksa status...
         </span>
-        <span class="text-blue-200">Jadwal: <b id="scheduleLabel">06:30 – 07:45 WIB</b> · Radius: <b>50 m</b></span>
+        <div class="flex items-center gap-3">
+          <span class="text-blue-200">Jadwal: <b id="scheduleLabel">06:30 – 07:45 WIB</b> · Radius: <b>50 m</b></span>
+        </div>
       </div>
     </div>
 
-    <!-- Navigasi Tab -->
-    <div class="grid grid-cols-2 gap-2 mb-4">
-      <button id="tabBtnUser" onclick="switchTab('user')" class="tab-active py-2.5 rounded-xl font-semibold text-sm transition">
-        Form Absen Peserta
-      </button>
-      <button id="tabBtnAdmin" onclick="switchTab('admin')" class="tab-inactive py-2.5 rounded-xl font-semibold text-sm transition">
-        🔒 Panel & Rekap Admin
-      </button>
+    <!-- HALAMAN LOGIN AKUN -->
+    <div id="loginView" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 max-w-md mx-auto">
+      <h2 class="text-base font-bold text-slate-800 mb-1">Masuk Aplikasi Absen</h2>
+      <p class="text-xs text-slate-500 mb-4">Masukkan email Anda untuk melanjutkan. Menu admin hanya muncul di akun admin.</p>
+      <form onsubmit="handleLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Email Akun</label>
+          <input type="email" id="loginEmail" required placeholder="nama@gmail.com" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-sm transition">
+          Masuk
+        </button>
+      </form>
     </div>
 
-    <!-- TAB 1: FORM ABSEN PESERTA -->
-    <div id="tabUser" class="space-y-4">
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-        <!-- Info Lokasi -->
-        <div class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 mb-4">
-          <div class="text-xs space-y-1">
-            <div class="font-semibold text-slate-700">Status Lokasi (GPS)</div>
-            <div id="gpsStatus" class="text-slate-500">Belum dicek. Klik tombol "Cek Lokasi".</div>
-            <label class="inline-flex items-center gap-1.5 mt-1 cursor-pointer select-none">
-              <input type="checkbox" id="simMode" class="rounded border-slate-300 text-blue-700" onchange="updateGpsUI()" />
-              <span class="text-slate-600">Mode Uji Coba (simulasi dalam radius 50m)</span>
-            </label>
-          </div>
-          <button type="button" onclick="checkLocation()" class="shrink-0 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg">
-            Cek Lokasi
-          </button>
+    <!-- APLIKASI UTAMA (Setelah Login) -->
+    <div id="appView" class="hidden space-y-4">
+      <!-- Bar Info Akun -->
+      <div class="bg-white rounded-xl px-4 py-2.5 shadow-sm border border-slate-200 flex items-center justify-between gap-2 text-xs">
+        <div class="truncate">
+          Masuk sebagai: <b id="currentUserEmail" class="text-slate-800"></b>
+          <span id="roleBadge" class="ml-1.5 px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600">Peserta</span>
         </div>
+        <button onclick="handleLogout()" class="shrink-0 text-rose-600 hover:underline font-semibold">Keluar</button>
+      </div>
 
-        <form id="absenForm" onsubmit="submitAbsen(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Peserta Magang</label>
-            <select id="internName" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white">
-              <option value="">-- Pilih Nama Anda --</option>
-            </select>
-          </div>
+      <!-- Navigasi Tab (Tab Admin HANYA tampil di akun admin) -->
+      <div id="navTabs" class="hidden grid grid-cols-2 gap-2">
+        <button id="tabBtnUser" onclick="switchTab('user')" class="tab-active py-2.5 rounded-xl font-semibold text-sm transition">
+          Form Absen Peserta
+        </button>
+        <button id="tabBtnAdmin" onclick="switchTab('admin')" class="tab-inactive py-2.5 rounded-xl font-semibold text-sm transition">
+          Panel & Rekap Admin
+        </button>
+      </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Status Kehadiran</label>
-              <select id="internStatus" required onchange="toggleNote()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white">
-                <option value="Hadir">Hadir</option>
-                <option value="Terlambat">Terlambat</option>
-                <option value="Izin">Izin</option>
-                <option value="Sakit">Sakit</option>
-              </select>
+      <!-- TAB 1: FORM ABSEN PESERTA -->
+      <div id="tabUser" class="space-y-4">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+          <!-- Status Lokasi GPS -->
+          <div class="flex items-start justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs space-y-1">
+              <div class="font-semibold text-slate-700">Status Lokasi (GPS)</div>
+              <div id="gpsStatus" class="text-slate-500">Belum dicek. Klik tombol "Cek Lokasi".</div>
+              <label class="inline-flex items-center gap-1.5 mt-1 cursor-pointer select-none">
+                <input type="checkbox" id="simMode" class="rounded border-slate-300 text-blue-700" onchange="updateGpsUI()" />
+                <span class="text-slate-600">Mode Uji Coba (simulasi dalam radius 50m)</span>
+              </label>
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Token QR (Berubah tiap 60 dtk)</label>
-              <input type="text" id="inputToken" required placeholder="Contoh: LPKA-XXXXX" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm uppercase font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+            <button type="button" onclick="checkLocation()" class="shrink-0 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg">
+              Cek Lokasi
+            </button>
+          </div>
+
+          <!-- Scan QR Langsung dari Kamera (Tanpa Input Token) -->
+          <div class="p-4 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/50 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-blue-900">Verifikasi QR Apel</div>
+                <div id="qrScanStatus" class="text-xs text-slate-600">Belum scan QR. Arahkan kamera ke layar QR di lobi.</div>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" id="btnStartScan" onclick="startQrScanner()" class="px-3.5 py-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
+                  Scan QR Kamera
+                </button>
+                <button type="button" id="btnStopScan" onclick="stopQrScanner()" class="hidden px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-lg">
+                  Tutup Kamera
+                </button>
+              </div>
             </div>
+            <div id="qrReader" class="hidden overflow-hidden rounded-xl border border-slate-200 bg-black"></div>
           </div>
 
-          <div id="noteWrap" class="hidden">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan (opsional untuk Izin/Sakit/Terlambat)</label>
-            <input type="text" id="internNote" placeholder="Contoh: Surat izin / alasan" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
-          </div>
+          <form id="absenForm" onsubmit="submitAbsen(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Peserta Magang</label>
+                <select id="internName" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white">
+                  <option value="">-- Pilih Nama Anda --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Status Kehadiran</label>
+                <select id="internStatus" required onchange="toggleNote()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white">
+                  <option value="Hadir">Hadir</option>
+                  <option value="Terlambat">Terlambat</option>
+                  <option value="Izin">Izin</option>
+                  <option value="Sakit">Sakit</option>
+                </select>
+              </div>
+            </div>
 
-          <button type="submit" id="submitBtn" class="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm transition">
-            Kirim Absen Apel
-          </button>
-        </form>
+            <div id="noteWrap" class="hidden">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan (opsional untuk Izin/Sakit/Terlambat)</label>
+              <input type="text" id="internNote" placeholder="Contoh: Surat izin / alasan" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+            </div>
 
-        <div id="formAlert" class="hidden mt-4 p-3 rounded-xl text-xs font-medium"></div>
-      </div>
+            <button type="submit" id="submitBtn" class="w-full py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm transition">
+              Kirim Absen Apel
+            </button>
+          </form>
 
-      <!-- Daftar yang Sudah Absen Hari Ini (Lokal Perangkat) -->
-      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-bold text-slate-800">Riwayat Absen Hari Ini</h2>
-          <span id="todayCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800">0 / 11</span>
+          <div id="formAlert" class="hidden p-3 rounded-xl text-xs font-medium"></div>
         </div>
-        <div id="todayList" class="divide-y divide-slate-100 text-xs"></div>
-      </div>
-    </div>
-
-    <!-- TAB 2: PANEL & REKAP ADMIN -->
-    <div id="tabAdmin" class="hidden space-y-4">
-      <!-- Login Admin -->
-      <div id="adminLockCard" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 text-center">
-        <h2 class="text-base font-bold text-slate-800 mb-1">Akses Khusus Admin</h2>
-        <p class="text-xs text-slate-500 mb-4">Masukkan PIN admin untuk melihat QR harian, kontrol absen, dan rekap.</p>
-        <div class="max-w-xs mx-auto space-y-2.5">
-          <input type="password" id="adminPinInput" placeholder="Masukkan PIN Admin" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-center font-mono tracking-widest focus:ring-2 focus:ring-blue-600 focus:outline-none" onkeydown="if(event.key==='Enter') unlockAdmin()" />
-          <button onclick="unlockAdmin()" class="w-full px-4 py-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-sm font-semibold">Buka Panel Admin</button>
-        </div>
-        <p id="pinError" class="text-xs text-rose-600 mt-2 hidden">PIN admin salah.</p>
       </div>
 
-      <!-- Konten Admin -->
-      <div id="adminPanel" class="hidden space-y-4">
-        <!-- Token & QR Otomatis -->
+      <!-- TAB 2: PANEL & REKAP ADMIN (Hanya dirender/dibuka untuk akun Admin) -->
+      <div id="tabAdmin" class="hidden space-y-4">
+        <!-- QR Live Otomatis Berubah -->
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
           <div class="flex flex-col sm:flex-row items-center gap-5">
             <div id="qrContainer" class="p-3 bg-white border border-slate-200 rounded-xl shrink-0"></div>
             <div class="flex-1 text-center sm:text-left space-y-2">
               <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Token Live Apel</span>
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">QR Live Apel</span>
                 <span id="qrCountdown" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Berubah dlm 60d</span>
               </div>
-              <div id="dailyTokenDisplay" class="text-3xl font-mono font-bold text-blue-900">LPKA-XXXXX</div>
-              <p class="text-xs text-slate-500">Kode QR & token berubah otomatis setiap 60 detik agar tidak bisa disebarkan lewat screenshot.</p>
-              <div class="pt-1">
-                <button onclick="lockAdmin()" class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold">Kunci Panel Admin</button>
-              </div>
+              <p class="text-sm font-semibold text-blue-900">Scan langsung pakai kamera dari menu Form Absen Peserta</p>
+              <p class="text-xs text-slate-500">Kode QR otomatis berubah setiap 60 detik sehingga tidak bisa disebarkan lewat screenshot.</p>
             </div>
           </div>
         </div>
 
-        <!-- Pengaturan Jadwal & Override -->
+        <!-- Kontrol Akses Absen -->
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-800">Kontrol Akses Absen</h3>
@@ -168,14 +187,14 @@
             </div>
           </div>
           <p class="text-[11px] text-slate-500">
-            Titik GPS: LPKA Kelas II Yogyakarta (<code>-7.9693, 110.6025</code>, radius 50m). Setiap absen otomatis dikirim ke tab bulan berjalan di Google Sheets.
+            Titik GPS: LPKA Kelas II Yogyakarta (<code>-7.9693, 110.6025</code>, radius 50m). Rekap otomatis dikirim ke tab per bulan di Google Sheets.
           </p>
         </div>
 
-        <!-- Tabel Rekap Lokal -->
+        <!-- Tabel Rekap Admin -->
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-slate-800">Rekap Lokal Perangkat</h3>
+            <h3 class="text-sm font-bold text-slate-800">Rekap Kehadiran (Admin)</h3>
             <div class="flex flex-wrap gap-2">
               <input type="date" id="filterDate" onchange="renderRecap()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
               <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold">Export CSV</button>
@@ -207,10 +226,12 @@
   <script>
     // === KONFIGURASI UTAMA ===
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzHoNnQk1YCnhU_kQFFART08TV6S8uTuy3S8K9PNRGZws9lORyltnDUUlQWQX04_BEX/exec";
-    const ADMIN_PIN = "1234"; // Ganti dengan PIN rahasia admin
-    const QR_ROTATE_SECONDS = 60; // QR & Token berganti tiap 60 detik
-    const QR_SECRET = "LPKA-MAGANG-2026";
+    const ADMIN_EMAILS = [
+      "maryamasepti22@gmail.com"
+    ];
 
+    const QR_ROTATE_SECONDS = 60;
+    const QR_SECRET = "LPKA-MAGANG-2026";
     const TARGET_LAT = -7.9693;
     const TARGET_LNG = 110.6025;
     const MAX_RADIUS_M = 50;
@@ -229,13 +250,17 @@
       { no: 11, name: "Kintaka S", formasi: "Musik", bg: "bg-zinc-100/70" }
     ];
 
-    const STORAGE_LOGS = "lpka_magang_logs_v2";
-    const STORAGE_SETTINGS = "lpka_magang_settings_v2";
-    const STORAGE_DEVICE = "lpka_magang_device_v2";
+    const STORAGE_LOGS = "lpka_magang_logs_v3";
+    const STORAGE_SETTINGS = "lpka_magang_settings_v3";
+    const STORAGE_DEVICE = "lpka_magang_device_v3";
+    const STORAGE_SESSION = "lpka_magang_user_email";
 
+    let currentUserEmail = null;
+    let isAdminUser = false;
     let currentDistance = null;
-    let isAdminUnlocked = false;
-    let lastRenderedToken = "";
+    let scannedQrCode = null;
+    let html5QrScanner = null;
+    let lastRenderedQr = "";
 
     function getWibNow() {
       return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
@@ -246,8 +271,7 @@
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     }
 
-    // Generator Token Dinamis (berubah setiap QR_ROTATE_SECONDS)
-    function getLiveToken(offsetSlots = 0) {
+    function getLiveQrPayload(offsetSlots = 0) {
       const slot = Math.floor(Date.now() / (QR_ROTATE_SECONDS * 1000)) + offsetSlots;
       const raw = `${QR_SECRET}-${slot}`;
       let hash = 0;
@@ -255,35 +279,139 @@
         hash = ((hash << 5) - hash) + raw.charCodeAt(i);
         hash |= 0;
       }
-      const code = Math.abs(hash).toString(36).toUpperCase().slice(0, 5).padEnd(5, "X");
-      return `LPKA-${code}`;
+      const code = Math.abs(hash).toString(36).toUpperCase().slice(0, 6).padEnd(6, "X");
+      return `LPKA-QR-${code}`;
     }
 
-    function isTokenValid(input) {
-      const norm = input.trim().toUpperCase();
-      return norm === getLiveToken(0) || norm === getLiveToken(-1);
+    function isScannedQrValid(value) {
+      if (!value) return false;
+      const norm = String(value).trim().toUpperCase();
+      return norm === getLiveQrPayload(0) || norm === getLiveQrPayload(-1);
     }
 
-    function renderTokenQR(force = false) {
-      const tok = getLiveToken(0);
+    function renderLiveQR(force = false) {
+      if (!isAdminUser) return;
+      const payload = getLiveQrPayload(0);
       const secElapsed = Math.floor(Date.now() / 1000) % QR_ROTATE_SECONDS;
       const secLeft = QR_ROTATE_SECONDS - secElapsed;
       const cdEl = document.getElementById("qrCountdown");
       if (cdEl) cdEl.textContent = `Berubah dlm ${secLeft}d`;
 
-      if (!force && tok === lastRenderedToken) return;
-      lastRenderedToken = tok;
+      if (!force && payload === lastRenderedQr) return;
+      lastRenderedQr = payload;
 
-      document.getElementById("dailyTokenDisplay").textContent = tok;
       const container = document.getElementById("qrContainer");
       container.innerHTML = "";
       new QRCode(container, {
-        text: tok,
-        width: 128,
-        height: 128,
+        text: payload,
+        width: 150,
+        height: 150,
         colorDark: "#1e3a8a",
         colorLight: "#ffffff"
       });
+    }
+
+    async function startQrScanner() {
+      const readerDiv = document.getElementById("qrReader");
+      const statusEl = document.getElementById("qrScanStatus");
+      readerDiv.classList.remove("hidden");
+      document.getElementById("btnStartScan").classList.add("hidden");
+      document.getElementById("btnStopScan").classList.remove("hidden");
+      statusEl.innerHTML = "Membuka kamera...";
+
+      html5QrScanner = new Html5Qrcode("qrReader");
+      try {
+        await html5QrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            if (isScannedQrValid(decodedText)) {
+              scannedQrCode = decodedText.trim().toUpperCase();
+              statusEl.innerHTML = `<span class="text-emerald-700 font-bold">QR valid terdeteksi! Silakan klik Kirim Absen Apel.</span>`;
+              stopQrScanner();
+            } else {
+              statusEl.innerHTML = `<span class="text-rose-600 font-semibold">QR tidak valid atau sudah kedaluwarsa. Scan ulang QR terbaru di layar admin.</span>`;
+            }
+          },
+          () => {}
+        );
+      } catch (err) {
+        statusEl.innerHTML = `<span class="text-rose-600">Kamera tidak dapat diakses. Pastikan izin kamera aktif.</span>`;
+        stopQrScanner();
+      }
+    }
+
+    async function stopQrScanner() {
+      if (html5QrScanner) {
+        try {
+          await html5QrScanner.stop();
+          html5QrScanner.clear();
+        } catch (e) {}
+        html5QrScanner = null;
+      }
+      document.getElementById("qrReader").classList.add("hidden");
+      document.getElementById("btnStartScan").classList.remove("hidden");
+      document.getElementById("btnStopScan").classList.add("hidden");
+    }
+
+    function applyUserSession(email) {
+      currentUserEmail = email.trim().toLowerCase();
+      isAdminUser = ADMIN_EMAILS.map(e => e.trim().toLowerCase()).includes(currentUserEmail);
+      localStorage.setItem(STORAGE_SESSION, currentUserEmail);
+
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("currentUserEmail").textContent = currentUserEmail;
+
+      const roleBadge = document.getElementById("roleBadge");
+      const navTabs = document.getElementById("navTabs");
+      const tabAdmin = document.getElementById("tabAdmin");
+
+      if (isAdminUser) {
+        roleBadge.textContent = "Admin";
+        roleBadge.className = "ml-1.5 px-2 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-800";
+        navTabs.classList.remove("hidden");
+        renderLiveQR(true);
+        renderRecap();
+      } else {
+        roleBadge.textContent = "Peserta";
+        roleBadge.className = "ml-1.5 px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600";
+        navTabs.classList.add("hidden");
+        tabAdmin.classList.add("hidden");
+        document.getElementById("tabUser").classList.remove("hidden");
+      }
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById("loginEmail").value;
+      if (!email) return;
+      applyUserSession(email);
+    }
+
+    function handleLogout() {
+      stopQrScanner();
+      localStorage.removeItem(STORAGE_SESSION);
+      currentUserEmail = null;
+      isAdminUser = false;
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("tabAdmin").classList.add("hidden");
+      document.getElementById("navTabs").classList.add("hidden");
+    }
+
+    function switchTab(tab) {
+      if (tab === "admin" && !isAdminUser) return;
+      const isUser = tab === "user";
+      if (!isUser) stopQrScanner();
+      document.getElementById("tabUser").classList.toggle("hidden", !isUser);
+      document.getElementById("tabAdmin").classList.toggle("hidden", isUser);
+      document.getElementById("tabBtnUser").className = (isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
+      document.getElementById("tabBtnAdmin").className = (!isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
+      if (!isUser && isAdminUser) {
+        renderLiveQR(true);
+        renderRecap();
+      }
     }
 
     async function sendToGoogleSheet(record) {
@@ -301,6 +429,7 @@
     }
 
     function saveSettings() {
+      if (!isAdminUser) return;
       const s = {
         overrideMode: document.getElementById("overrideMode").value,
         openTime: document.getElementById("openTime").value || "06:30",
@@ -343,7 +472,7 @@
         ? "px-2.5 py-1 rounded-full font-semibold bg-emerald-400 text-slate-900"
         : "px-2.5 py-1 rounded-full font-semibold bg-rose-400 text-white";
 
-      if (isAdminUnlocked) renderTokenQR();
+      if (isAdminUser) renderLiveQR();
     }
 
     function haversine(lat1, lon1, lat2, lon2) {
@@ -409,7 +538,7 @@
 
       const win = isAttendanceOpen();
       if (!win.open) {
-        showAlert("Absen apel sedang ditutup. Hubungi admin jika ada keperluan.", false);
+        showAlert("Absen apel sedang ditutup.", false);
         return;
       }
 
@@ -419,15 +548,14 @@
         return;
       }
 
+      if (!scannedQrCode || !isScannedQrValid(scannedQrCode)) {
+        showAlert("Silakan scan QR apel terbaru langsung dari kamera terlebih dahulu.", false);
+        return;
+      }
+
       const name = document.getElementById("internName").value;
       const status = document.getElementById("internStatus").value;
       const note = document.getElementById("internNote").value.trim();
-      const tokenInput = document.getElementById("inputToken").value.trim().toUpperCase();
-
-      if (!isTokenValid(tokenInput)) {
-        showAlert("Token QR tidak valid atau sudah kedaluwarsa. Lihat token terbaru di layar admin.", false);
-        return;
-      }
 
       const today = getTodayStr();
       const logs = getLogs();
@@ -451,8 +579,9 @@
         formasi: intern ? intern.formasi : "-",
         status,
         distance: sim ? "Simulasi (12 m)" : Math.round(currentDistance) + " m",
-        token: tokenInput,
-        note: note || "-"
+        token: scannedQrCode,
+        note: note || "-",
+        email: currentUserEmail
       };
 
       btn.disabled = true;
@@ -466,43 +595,22 @@
           deviceRecord[today] = name;
           localStorage.setItem(STORAGE_DEVICE, JSON.stringify(deviceRecord));
         }
+        scannedQrCode = null;
+        document.getElementById("qrScanStatus").textContent = "Belum scan QR. Arahkan kamera ke layar QR di lobi.";
         document.getElementById("absenForm").reset();
         toggleNote();
         showAlert(`Berhasil! Absen ${status} untuk ${name} tercatat pukul ${timeStr} WIB & terkirim ke Google Sheets.`, true);
-        renderTodayList();
-        renderRecap();
+        if (isAdminUser) renderRecap();
       } catch (err) {
-        showAlert("Gagal mengirim ke server Google Sheets. Periksa koneksi internet lalu coba lagi.", false);
+        showAlert("Gagal mengirim ke Google Sheets. Periksa koneksi internet lalu coba lagi.", false);
       } finally {
         btn.disabled = false;
         btn.textContent = "Kirim Absen Apel";
       }
     }
 
-    function renderTodayList() {
-      const today = getTodayStr();
-      const logs = getLogs().filter(l => l.date === today);
-      document.getElementById("todayCountBadge").textContent = `${logs.length} / ${INTERNS.length}`;
-      const el = document.getElementById("todayList");
-      if (logs.length === 0) {
-        el.innerHTML = '<div class="py-4 text-center text-slate-400">Belum ada yang absen hari ini di perangkat ini.</div>';
-        return;
-      }
-      el.innerHTML = logs.map(l => `
-        <div class="py-2.5 flex items-center justify-between gap-2">
-          <div>
-            <div class="font-semibold text-slate-800">${l.name}</div>
-            <div class="text-[11px] text-slate-500">${l.formasi} · ${l.time} WIB</div>
-          </div>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-            l.status === 'Hadir' ? 'bg-emerald-100 text-emerald-800' :
-            l.status === 'Terlambat' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
-          }">${l.status}</span>
-        </div>
-      `).join("");
-    }
-
     function renderRecap() {
+      if (!isAdminUser) return;
       const targetDate = document.getElementById("filterDate").value || getTodayStr();
       const logs = getLogs().filter(l => l.date === targetDate);
       const tbody = document.getElementById("recapTableBody");
@@ -523,6 +631,7 @@
     }
 
     function exportCSV() {
+      if (!isAdminUser) return;
       const targetDate = document.getElementById("filterDate").value || getTodayStr();
       const logs = getLogs().filter(l => l.date === targetDate);
       const rows = [["No", "Tanggal", "Nama", "Formasi", "Status", "Waktu WIB", "Jarak", "Catatan"]];
@@ -545,6 +654,7 @@
     }
 
     function clearAllData() {
+      if (!isAdminUser) return;
       const targetDate = document.getElementById("filterDate").value || getTodayStr();
       if (!confirm(`Hapus data lokal tanggal ${targetDate}? (Data di Google Sheets tidak terhapus)`)) return;
       const filtered = getLogs().filter(l => l.date !== targetDate);
@@ -552,44 +662,9 @@
       const dev = JSON.parse(localStorage.getItem(STORAGE_DEVICE) || "{}");
       delete dev[targetDate];
       localStorage.setItem(STORAGE_DEVICE, JSON.stringify(dev));
-      renderTodayList();
       renderRecap();
     }
 
-    function switchTab(tab) {
-      const isUser = tab === "user";
-      document.getElementById("tabUser").classList.toggle("hidden", !isUser);
-      document.getElementById("tabAdmin").classList.toggle("hidden", isUser);
-      document.getElementById("tabBtnUser").className = (isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
-      document.getElementById("tabBtnAdmin").className = (!isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
-      if (!isUser && isAdminUnlocked) {
-        renderTokenQR(true);
-        renderRecap();
-      }
-    }
-
-    function unlockAdmin() {
-      const pin = document.getElementById("adminPinInput").value;
-      if (pin === ADMIN_PIN) {
-        isAdminUnlocked = true;
-        document.getElementById("adminLockCard").classList.add("hidden");
-        document.getElementById("adminPanel").classList.remove("hidden");
-        document.getElementById("pinError").classList.add("hidden");
-        renderTokenQR(true);
-        renderRecap();
-      } else {
-        document.getElementById("pinError").classList.remove("hidden");
-      }
-    }
-
-    function lockAdmin() {
-      isAdminUnlocked = false;
-      document.getElementById("adminPinInput").value = "";
-      document.getElementById("adminPanel").classList.add("hidden");
-      document.getElementById("adminLockCard").classList.remove("hidden");
-    }
-
-    // Init
     (function init() {
       const select = document.getElementById("internName");
       INTERNS.forEach(i => {
@@ -603,10 +678,12 @@
       document.getElementById("openTime").value = s.openTime;
       document.getElementById("closeTime").value = s.closeTime;
       document.getElementById("filterDate").value = getTodayStr();
+
+      const savedEmail = localStorage.getItem(STORAGE_SESSION);
+      if (savedEmail) applyUserSession(savedEmail);
+
       updateClock();
       setInterval(updateClock, 1000);
-      renderTodayList();
-      renderRecap();
     })();
   </script>
 </body>
