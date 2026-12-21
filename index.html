@@ -83,7 +83,8 @@
             <div class="text-xs space-y-1">
               <div class="font-semibold text-slate-700">Status Lokasi (GPS)</div>
               <div id="gpsStatus" class="text-slate-500">Belum dicek. Klik tombol "Cek Lokasi".</div>
-              <label class="inline-flex items-center gap-1.5 mt-1 cursor-pointer select-none">
+              <!-- Mode Uji Coba HANYA tampil untuk akun admin -->
+              <label id="simModeWrap" class="hidden inline-flex items-center gap-1.5 mt-1 cursor-pointer select-none">
                 <input type="checkbox" id="simMode" class="rounded border-slate-300 text-blue-700" onchange="updateGpsUI()" />
                 <span class="text-slate-600">Mode Uji Coba (simulasi dalam radius 50m)</span>
               </label>
@@ -93,14 +94,14 @@
             </button>
           </div>
 
-          <!-- Scan QR Langsung dari Kamera (Bawaan HP maupun Kamera Web) -->
-          <div class="p-4 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/50 space-y-3">
+          <!-- Status Verifikasi QR Apel -->
+          <div id="qrBox" class="p-4 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/50 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div class="text-xs font-bold text-blue-900">Verifikasi QR Apel</div>
+                <div id="qrBoxTitle" class="text-xs font-bold text-blue-900">Verifikasi QR Apel</div>
                 <div id="qrScanStatus" class="text-xs text-slate-600">Belum scan QR. Arahkan kamera ke layar QR di lobi.</div>
               </div>
-              <div class="flex gap-2">
+              <div id="qrActionBtns" class="flex gap-2">
                 <button type="button" id="btnStartScan" onclick="startQrScanner()" class="px-3.5 py-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
                   Scan QR Kamera
                 </button>
@@ -301,6 +302,33 @@
       return norm === getLiveQrPayload(0) || norm === getLiveQrPayload(-1);
     }
 
+    function setQrUiState(state, message) {
+      const box = document.getElementById("qrBox");
+      const title = document.getElementById("qrBoxTitle");
+      const statusEl = document.getElementById("qrScanStatus");
+      const actionBtns = document.getElementById("qrActionBtns");
+
+      if (state === "valid") {
+        box.className = "p-4 rounded-xl border border-emerald-300 bg-emerald-50 space-y-1";
+        title.className = "text-xs font-bold text-emerald-800";
+        title.textContent = "QR Apel Terdeteksi";
+        statusEl.innerHTML = `<span class="text-emerald-700 font-semibold">${message || "QR valid sudah terverifikasi! Silakan isi nama lalu klik Kirim Absen Apel."}</span>`;
+        actionBtns.classList.add("hidden");
+      } else if (state === "expired") {
+        box.className = "p-4 rounded-xl border-2 border-dashed border-rose-200 bg-rose-50/60 space-y-3";
+        title.className = "text-xs font-bold text-rose-800";
+        title.textContent = "Verifikasi QR Apel";
+        statusEl.innerHTML = `<span class="text-rose-600 font-semibold">${message || "QR sudah kedaluwarsa. Scan ulang QR terbaru di layar admin."}</span>`;
+        actionBtns.classList.remove("hidden");
+      } else {
+        box.className = "p-4 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/50 space-y-3";
+        title.className = "text-xs font-bold text-blue-900";
+        title.textContent = "Verifikasi QR Apel";
+        statusEl.textContent = message || "Belum scan QR. Arahkan kamera ke layar QR di lobi.";
+        actionBtns.classList.remove("hidden");
+      }
+    }
+
     function renderLiveQR(force = false) {
       if (!isAdminUser) return;
       const payload = getLiveQrPayload(0);
@@ -340,8 +368,8 @@
           (decodedText) => {
             if (isScannedQrValid(decodedText)) {
               scannedQrCode = extractQrCode(decodedText);
-              statusEl.innerHTML = `<span class="text-emerald-700 font-bold">QR valid terdeteksi! Silakan klik Kirim Absen Apel.</span>`;
               stopQrScanner();
+              setQrUiState("valid", "QR valid sudah terverifikasi! Silakan isi nama lalu klik Kirim Absen Apel.");
             } else {
               statusEl.innerHTML = `<span class="text-rose-600 font-semibold">QR tidak valid atau sudah kedaluwarsa. Scan ulang QR terbaru di layar admin.</span>`;
             }
@@ -379,11 +407,14 @@
       const roleBadge = document.getElementById("roleBadge");
       const navTabs = document.getElementById("navTabs");
       const tabAdmin = document.getElementById("tabAdmin");
+      const simModeWrap = document.getElementById("simModeWrap");
+      const simCheckbox = document.getElementById("simMode");
 
       if (isAdminUser) {
         roleBadge.textContent = "Admin";
         roleBadge.className = "ml-1.5 px-2 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-800";
         navTabs.classList.remove("hidden");
+        simModeWrap.classList.remove("hidden");
         renderLiveQR(true);
         renderRecap();
       } else {
@@ -391,6 +422,10 @@
         roleBadge.className = "ml-1.5 px-2 py-0.5 rounded-full font-semibold bg-slate-100 text-slate-600";
         navTabs.classList.add("hidden");
         tabAdmin.classList.add("hidden");
+        simModeWrap.classList.add("hidden");
+        simCheckbox.checked = false;
+        currentDistance = null;
+        updateGpsUI();
         document.getElementById("tabUser").classList.remove("hidden");
       }
     }
@@ -407,6 +442,9 @@
       localStorage.removeItem(STORAGE_SESSION);
       currentUserEmail = null;
       isAdminUser = false;
+      currentDistance = null;
+      document.getElementById("simMode").checked = false;
+      document.getElementById("simModeWrap").classList.add("hidden");
       document.getElementById("appView").classList.add("hidden");
       document.getElementById("loginView").classList.remove("hidden");
       document.getElementById("tabAdmin").classList.add("hidden");
@@ -498,7 +536,7 @@
     }
 
     function updateGpsUI() {
-      const sim = document.getElementById("simMode").checked;
+      const sim = isAdminUser && document.getElementById("simMode").checked;
       const el = document.getElementById("gpsStatus");
       if (sim) {
         currentDistance = 12;
@@ -555,9 +593,9 @@
         return;
       }
 
-      const sim = document.getElementById("simMode").checked;
+      const sim = isAdminUser && document.getElementById("simMode").checked;
       if (!sim && (currentDistance === null || currentDistance > MAX_RADIUS_M)) {
-        showAlert("Lokasi belum valid atau di luar radius 50 meter. Klik Cek Lokasi atau aktifkan Mode Uji Coba.", false);
+        showAlert("Lokasi belum valid atau di luar radius 50 meter. Klik Cek Lokasi terlebih dahulu.", false);
         return;
       }
 
@@ -609,7 +647,7 @@
           localStorage.setItem(STORAGE_DEVICE, JSON.stringify(deviceRecord));
         }
         scannedQrCode = null;
-        document.getElementById("qrScanStatus").textContent = "Belum scan QR. Arahkan kamera ke layar QR di lobi.";
+        setQrUiState("idle");
         document.getElementById("absenForm").reset();
         toggleNote();
         showAlert(`Berhasil! Absen ${status} untuk ${name} tercatat pukul ${timeStr} WIB & terkirim ke Google Sheets.`, true);
@@ -698,14 +736,11 @@
       const params = new URLSearchParams(window.location.search);
       const qrFromUrl = params.get("qr");
       if (qrFromUrl) {
-        const statusEl = document.getElementById("qrScanStatus");
         if (isScannedQrValid(qrFromUrl)) {
           scannedQrCode = extractQrCode(qrFromUrl);
-          if (statusEl) {
-            statusEl.innerHTML = `<span class="text-emerald-700 font-bold">QR valid terdeteksi otomatis! Silakan klik Kirim Absen Apel.</span>`;
-          }
-        } else if (statusEl) {
-          statusEl.innerHTML = `<span class="text-rose-600 font-semibold">QR sudah kedaluwarsa. Scan ulang QR terbaru di layar admin.</span>`;
+          setQrUiState("valid", "QR valid sudah terverifikasi! Silakan isi nama lalu klik Kirim Absen Apel.");
+        } else {
+          setQrUiState("expired", "QR sudah kedaluwarsa. Scan ulang QR terbaru di layar admin.");
         }
       }
 
