@@ -93,7 +93,7 @@
             </button>
           </div>
 
-          <!-- Scan QR Langsung dari Kamera (Tanpa Input Token) -->
+          <!-- Scan QR Langsung dari Kamera (Bawaan HP maupun Kamera Web) -->
           <div class="p-4 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/50 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -156,7 +156,7 @@
                 <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">QR Live Apel</span>
                 <span id="qrCountdown" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Berubah dlm 60d</span>
               </div>
-              <p class="text-sm font-semibold text-blue-900">Scan langsung pakai kamera dari menu Form Absen Peserta</p>
+              <p class="text-sm font-semibold text-blue-900">Bisa langsung di-scan pakai Kamera bawaan HP atau tombol Scan QR di web</p>
               <p class="text-xs text-slate-500">Kode QR otomatis berubah setiap 60 detik sehingga tidak bisa disebarkan lewat screenshot.</p>
             </div>
           </div>
@@ -283,9 +283,21 @@
       return `LPKA-QR-${code}`;
     }
 
+    function extractQrCode(value) {
+      if (!value) return "";
+      const str = String(value).trim();
+      try {
+        if (str.startsWith("http")) {
+          const url = new URL(str);
+          return (url.searchParams.get("qr") || "").trim().toUpperCase();
+        }
+      } catch (e) {}
+      return str.toUpperCase();
+    }
+
     function isScannedQrValid(value) {
-      if (!value) return false;
-      const norm = String(value).trim().toUpperCase();
+      const norm = extractQrCode(value);
+      if (!norm) return false;
       return norm === getLiveQrPayload(0) || norm === getLiveQrPayload(-1);
     }
 
@@ -300,10 +312,11 @@
       if (!force && payload === lastRenderedQr) return;
       lastRenderedQr = payload;
 
+      const qrUrl = `${window.location.origin}${window.location.pathname}?qr=${encodeURIComponent(payload)}`;
       const container = document.getElementById("qrContainer");
       container.innerHTML = "";
       new QRCode(container, {
-        text: payload,
+        text: qrUrl,
         width: 150,
         height: 150,
         colorDark: "#1e3a8a",
@@ -326,7 +339,7 @@
           { fps: 10, qrbox: { width: 220, height: 220 } },
           (decodedText) => {
             if (isScannedQrValid(decodedText)) {
-              scannedQrCode = decodedText.trim().toUpperCase();
+              scannedQrCode = extractQrCode(decodedText);
               statusEl.innerHTML = `<span class="text-emerald-700 font-bold">QR valid terdeteksi! Silakan klik Kirim Absen Apel.</span>`;
               stopQrScanner();
             } else {
@@ -549,7 +562,7 @@
       }
 
       if (!scannedQrCode || !isScannedQrValid(scannedQrCode)) {
-        showAlert("Silakan scan QR apel terbaru langsung dari kamera terlebih dahulu.", false);
+        showAlert("Silakan scan QR apel terbaru terlebih dahulu.", false);
         return;
       }
 
@@ -681,6 +694,20 @@
 
       const savedEmail = localStorage.getItem(STORAGE_SESSION);
       if (savedEmail) applyUserSession(savedEmail);
+
+      const params = new URLSearchParams(window.location.search);
+      const qrFromUrl = params.get("qr");
+      if (qrFromUrl) {
+        const statusEl = document.getElementById("qrScanStatus");
+        if (isScannedQrValid(qrFromUrl)) {
+          scannedQrCode = extractQrCode(qrFromUrl);
+          if (statusEl) {
+            statusEl.innerHTML = `<span class="text-emerald-700 font-bold">QR valid terdeteksi otomatis! Silakan klik Kirim Absen Apel.</span>`;
+          }
+        } else if (statusEl) {
+          statusEl.innerHTML = `<span class="text-rose-600 font-semibold">QR sudah kedaluwarsa. Scan ulang QR terbaru di layar admin.</span>`;
+        }
+      }
 
       updateClock();
       setInterval(updateClock, 1000);
