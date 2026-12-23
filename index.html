@@ -170,6 +170,46 @@
           </div>
         </div>
 
+        <!-- Absenkan Peserta Manual (Khusus Admin) -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-800">Absenkan Peserta (Manual Admin)</h3>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">Tanpa GPS & QR</span>
+          </div>
+          <form id="adminAbsenForm" onsubmit="submitAdminAbsen(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal</label>
+                <input type="date" id="adminAbsenDate" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Nama Peserta</label>
+                <select id="adminInternName" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                  <option value="">-- Pilih Peserta --</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+                <select id="adminInternStatus" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                  <option value="Hadir">Hadir</option>
+                  <option value="WFO">WFO</option>
+                  <option value="WFA">WFA</option>
+                  <option value="Terlambat">Terlambat</option>
+                  <option value="Izin">Izin</option>
+                  <option value="Sakit">Sakit</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="adminInternNote" placeholder="Catatan (opsional, misal: Diabsenkan admin / salah input)" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+              <button type="submit" id="adminSubmitBtn" class="shrink-0 px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold">
+                Simpan & Kirim Absen
+              </button>
+            </div>
+          </form>
+          <div id="adminFormAlert" class="hidden p-2.5 rounded-lg text-xs font-medium"></div>
+        </div>
+
         <!-- Pengaturan Lokasi & Radius (Khusus Admin) -->
         <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -230,11 +270,15 @@
                   <th class="py-2.5 px-3">Waktu</th>
                   <th class="py-2.5 px-3">Jarak</th>
                   <th class="py-2.5 px-3">Catatan</th>
+                  <th class="py-2.5 px-3 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody id="recapTableBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
+          <p class="text-[11px] text-slate-400">
+            Catatan: Tombol <b>Hapus</b> / <b>Reset Hari Ini</b> menghapus data lokal di browser ini agar bisa absen ulang. Data yang sudah masuk ke Google Sheets perlu dihapus manual di spreadsheet jika memang salah.
+          </p>
         </div>
       </div>
     </div>
@@ -681,8 +725,8 @@
       );
     }
 
-    function showAlert(msg, ok) {
-      const el = document.getElementById("formAlert");
+    function showAlert(msg, ok, targetId = "formAlert") {
+      const el = document.getElementById(targetId);
       el.classList.remove("hidden", "bg-emerald-50", "text-emerald-800", "border-emerald-200", "bg-rose-50", "text-rose-800", "border-rose-200");
       el.classList.add("border", ...(ok ? ["bg-emerald-50", "text-emerald-800", "border-emerald-200"] : ["bg-rose-50", "text-rose-800", "border-rose-200"]));
       el.textContent = msg;
@@ -766,6 +810,63 @@
       }
     }
 
+    async function submitAdminAbsen(e) {
+      e.preventDefault();
+      if (!isAdminUser) return;
+      const btn = document.getElementById("adminSubmitBtn");
+      const targetDate = document.getElementById("adminAbsenDate").value || getTodayStr();
+      const name = document.getElementById("adminInternName").value;
+      const status = document.getElementById("adminInternStatus").value;
+      const note = document.getElementById("adminInternNote").value.trim();
+
+      const intern = INTERNS.find(i => i.name === name);
+      const timeStr = getWibNow().toTimeString().slice(0, 8);
+      const record = {
+        date: targetDate,
+        time: timeStr,
+        name,
+        formasi: intern ? intern.formasi : "-",
+        status,
+        distance: "Manual Admin",
+        token: "ADMIN",
+        note: note || "Diabsenkan admin",
+        email: currentUserEmail
+      };
+
+      btn.disabled = true;
+      btn.textContent = "Mengirim...";
+
+      try {
+        await sendToGoogleSheet(record);
+        const filtered = getLogs().filter(l => !(l.date === targetDate && l.name === name));
+        filtered.push(record);
+        localStorage.setItem(STORAGE_LOGS, JSON.stringify(filtered));
+        document.getElementById("filterDate").value = targetDate;
+        renderRecap();
+        document.getElementById("adminInternNote").value = "";
+        showAlert(`Berhasil mengabsenkan ${name} (${status}) untuk ${targetDate} & terkirim ke Google Sheets.`, true, "adminFormAlert");
+      } catch (err) {
+        showAlert("Gagal mengirim ke Google Sheets. Periksa koneksi internet lalu coba lagi.", false, "adminFormAlert");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan & Kirim Absen";
+      }
+    }
+
+    function deleteSingleLog(name) {
+      if (!isAdminUser) return;
+      const targetDate = document.getElementById("filterDate").value || getTodayStr();
+      if (!confirm(`Hapus absen lokal ${name} tanggal ${targetDate}?`)) return;
+      const filtered = getLogs().filter(l => !(l.date === targetDate && l.name === name));
+      localStorage.setItem(STORAGE_LOGS, JSON.stringify(filtered));
+      const dev = JSON.parse(localStorage.getItem(STORAGE_DEVICE) || "{}");
+      if (dev[targetDate] === name) {
+        delete dev[targetDate];
+        localStorage.setItem(STORAGE_DEVICE, JSON.stringify(dev));
+      }
+      renderRecap();
+    }
+
     function renderRecap() {
       if (!isAdminUser) return;
       const targetDate = document.getElementById("filterDate").value || getTodayStr();
@@ -773,6 +874,7 @@
       const tbody = document.getElementById("recapTableBody");
       tbody.innerHTML = INTERNS.map(i => {
         const rec = logs.find(l => l.name === i.name);
+        const escapedName = i.name.replace(/'/g, "\\'");
         return `
           <tr class="${i.bg}">
             <td class="py-2 px-3">${i.no}</td>
@@ -782,6 +884,12 @@
             <td class="py-2 px-3 font-mono">${rec ? rec.time : '-'}</td>
             <td class="py-2 px-3">${rec ? rec.distance : '-'}</td>
             <td class="py-2 px-3">${rec ? rec.note : '-'}</td>
+            <td class="py-2 px-3 text-center">
+              ${rec
+                ? `<button onclick="deleteSingleLog('${escapedName}')" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold text-[11px]">Hapus</button>`
+                : `<span class="text-slate-300">-</span>`
+              }
+            </td>
           </tr>
         `;
       }).join("");
@@ -824,13 +932,17 @@
 
     (function init() {
       const select = document.getElementById("internName");
+      const adminSelect = document.getElementById("adminInternName");
       INTERNS.forEach(i => {
         const opt = document.createElement("option");
         opt.value = i.name;
         opt.textContent = `${i.no}. ${i.name} (${i.formasi})`;
         select.appendChild(opt);
+        adminSelect.appendChild(opt.cloneNode(true));
       });
-      document.getElementById("filterDate").value = getTodayStr();
+      const today = getTodayStr();
+      document.getElementById("filterDate").value = today;
+      document.getElementById("adminAbsenDate").value = today;
 
       const params = new URLSearchParams(window.location.search);
       const qrFromUrl = params.get("qr");
