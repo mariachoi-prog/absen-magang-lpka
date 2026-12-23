@@ -33,7 +33,7 @@
         <span class="px-2.5 py-1 rounded-full font-semibold bg-emerald-400 text-slate-900">
           ABSEN DIBUKA
         </span>
-        <span class="text-blue-200">Status: <b>Buka Terus (Tanpa Batas Waktu)</b> · Radius: <b>50 m</b></span>
+        <span class="text-blue-200">Status: <b>Buka Terus</b> · Radius: <b id="headerRadiusLabel">50 m</b></span>
       </div>
     </div>
 
@@ -84,7 +84,7 @@
               <!-- Mode Uji Coba HANYA tampil untuk akun admin -->
               <label id="simModeWrap" class="hidden inline-flex items-center gap-1.5 mt-1 cursor-pointer select-none">
                 <input type="checkbox" id="simMode" class="rounded border-slate-300 text-blue-700" onchange="updateGpsUI()" />
-                <span class="text-slate-600">Mode Uji Coba (simulasi dalam radius 50m)</span>
+                <span class="text-slate-600">Mode Uji Coba (simulasi dalam radius)</span>
               </label>
             </div>
             <button type="button" onclick="checkLocation()" class="shrink-0 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg">
@@ -156,19 +156,46 @@
                 <span id="qrCountdown" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Berubah dlm 60d</span>
               </div>
               <p class="text-sm font-semibold text-blue-900">Bisa langsung di-scan pakai Kamera bawaan HP atau tombol Scan QR di web</p>
-              <p class="text-xs text-slate-500">Kode QR otomatis berubah setiap 60 detik sehingga tidak bisa disebarkan lewat screenshot.</p>
+              <p class="text-xs text-slate-500">QR berubah tiap 60 detik dan otomatis membawa titik lokasi & radius terbaru ke HP peserta.</p>
             </div>
           </div>
         </div>
 
-        <!-- Info Koneksi -->
-        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-2">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-800">Status Sistem</h3>
-            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Buka Terus · Sheets Terhubung</span>
+        <!-- Pengaturan Lokasi & Radius (Khusus Admin) -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-800">Pengaturan Lokasi & Radius (GPS)</h3>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Sheets Terhubung</span>
           </div>
-          <p class="text-[11px] text-slate-500">
-            Absen selalu dibuka tanpa batasan jam. Titik GPS: LPKA Kelas II Yogyakarta (<code>-7.9693, 110.6025</code>, radius 50m). Rekap otomatis dikirim ke tab per bulan di Google Sheets.
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Latitude</label>
+              <input type="number" step="any" id="cfgLat" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Longitude</label>
+              <input type="number" step="any" id="cfgLng" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Radius (meter)</label>
+              <input type="number" min="5" step="1" id="cfgRadius" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="useCurrentAdminLocation()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold">
+              Ambil Lokasi Saat Ini
+            </button>
+            <button type="button" onclick="saveLocationConfig()" class="px-3.5 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold">
+              Simpan Lokasi
+            </button>
+            <button type="button" onclick="resetLocationDefault()" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+              Reset Default
+            </button>
+          </div>
+          <p id="locConfigStatus" class="text-[11px] text-slate-500">
+            Titik aktif: <code id="activeLocLabel">-7.9693, 110.6025 (50 m)</code>. Tersimpan di perangkat admin & ikut terkirim di dalam QR.
           </p>
         </div>
 
@@ -213,9 +240,12 @@
 
     const QR_ROTATE_SECONDS = 60;
     const QR_SECRET = "LPKA-MAGANG-2026";
-    const TARGET_LAT = -7.9693;
-    const TARGET_LNG = 110.6025;
-    const MAX_RADIUS_M = 50;
+
+    const DEFAULT_LOCATION = {
+      lat: -7.9693,
+      lng: 110.6025,
+      radius: 50
+    };
 
     const INTERNS = [
       { no: 1, name: "Hepy Vevian Nur S", formasi: "Psikolog", bg: "bg-emerald-50/70" },
@@ -234,6 +264,7 @@
     const STORAGE_LOGS = "lpka_magang_logs_v3";
     const STORAGE_DEVICE = "lpka_magang_device_v3";
     const STORAGE_SESSION = "lpka_magang_user_email";
+    const STORAGE_LOC = "lpka_magang_loc_v1";
 
     let currentUserEmail = null;
     let isAdminUser = false;
@@ -241,6 +272,84 @@
     let scannedQrCode = null;
     let html5QrScanner = null;
     let lastRenderedQr = "";
+    let urlLocOverride = null;
+
+    function getActiveLocation() {
+      if (urlLocOverride) return urlLocOverride;
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_LOC) || "null");
+        if (saved && !isNaN(saved.lat) && !isNaN(saved.lng) && !isNaN(saved.radius) && saved.radius > 0) {
+          return saved;
+        }
+      } catch (e) {}
+      return { ...DEFAULT_LOCATION };
+    }
+
+    function refreshLocationUI() {
+      const loc = getActiveLocation();
+      document.getElementById("headerRadiusLabel").textContent = `${loc.radius} m`;
+      const lbl = document.getElementById("activeLocLabel");
+      if (lbl) lbl.textContent = `${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)} (${loc.radius} m)`;
+      const latIn = document.getElementById("cfgLat");
+      const lngIn = document.getElementById("cfgLng");
+      const radIn = document.getElementById("cfgRadius");
+      if (latIn && document.activeElement !== latIn) latIn.value = loc.lat;
+      if (lngIn && document.activeElement !== lngIn) lngIn.value = loc.lng;
+      if (radIn && document.activeElement !== radIn) radIn.value = loc.radius;
+    }
+
+    function saveLocationConfig() {
+      if (!isAdminUser) return;
+      const lat = parseFloat(document.getElementById("cfgLat").value);
+      const lng = parseFloat(document.getElementById("cfgLng").value);
+      const radius = parseFloat(document.getElementById("cfgRadius").value);
+      const stEl = document.getElementById("locConfigStatus");
+
+      if (isNaN(lat) || isNaN(lng) || isNaN(radius) || radius < 5) {
+        stEl.innerHTML = `<span class="text-rose-600 font-semibold">Koordinat atau radius tidak valid (radius minimal 5 meter).</span>`;
+        return;
+      }
+
+      urlLocOverride = null;
+      localStorage.setItem(STORAGE_LOC, JSON.stringify({ lat, lng, radius }));
+      refreshLocationUI();
+      renderLiveQR(true);
+      currentDistance = null;
+      updateGpsUI();
+      stEl.innerHTML = `<span class="text-emerald-700 font-semibold">Lokasi disimpan: <code>${lat.toFixed(6)}, ${lng.toFixed(6)} (${radius} m)</code>. QR sudah diperbarui otomatis.</span>`;
+    }
+
+    function useCurrentAdminLocation() {
+      if (!isAdminUser) return;
+      const stEl = document.getElementById("locConfigStatus");
+      if (!navigator.geolocation) {
+        stEl.innerHTML = `<span class="text-rose-600 font-semibold">Browser tidak mendukung GPS.</span>`;
+        return;
+      }
+      stEl.textContent = "Mengambil koordinat GPS Anda...";
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          document.getElementById("cfgLat").value = pos.coords.latitude.toFixed(6);
+          document.getElementById("cfgLng").value = pos.coords.longitude.toFixed(6);
+          stEl.innerHTML = `<span class="text-blue-700 font-semibold">Koordinat ditemukan! Klik "Simpan Lokasi" untuk menerapkan.</span>`;
+        },
+        () => {
+          stEl.innerHTML = `<span class="text-rose-600 font-semibold">Gagal mengambil lokasi. Pastikan izin GPS aktif di browser.</span>`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function resetLocationDefault() {
+      if (!isAdminUser) return;
+      urlLocOverride = null;
+      localStorage.removeItem(STORAGE_LOC);
+      refreshLocationUI();
+      renderLiveQR(true);
+      currentDistance = null;
+      updateGpsUI();
+      document.getElementById("locConfigStatus").innerHTML = `Titik direset ke default: <code>${DEFAULT_LOCATION.lat}, ${DEFAULT_LOCATION.lng} (${DEFAULT_LOCATION.radius} m)</code>.`;
+    }
 
     function getWibNow() {
       return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jakarta" }));
@@ -263,22 +372,29 @@
       return `LPKA-QR-${code}`;
     }
 
-    function extractQrCode(value) {
-      if (!value) return "";
+    function parseQrData(value) {
+      if (!value) return { code: "", loc: null };
       const str = String(value).trim();
       try {
         if (str.startsWith("http")) {
           const url = new URL(str);
-          return (url.searchParams.get("qr") || "").trim().toUpperCase();
+          const code = (url.searchParams.get("qr") || "").trim().toUpperCase();
+          const lat = parseFloat(url.searchParams.get("lat"));
+          const lng = parseFloat(url.searchParams.get("lng"));
+          const rad = parseFloat(url.searchParams.get("rad"));
+          const loc = (!isNaN(lat) && !isNaN(lng) && !isNaN(rad) && rad > 0)
+            ? { lat, lng, radius: rad }
+            : null;
+          return { code, loc };
         }
       } catch (e) {}
-      return str.toUpperCase();
+      return { code: str.toUpperCase(), loc: null };
     }
 
     function isScannedQrValid(value) {
-      const norm = extractQrCode(value);
-      if (!norm) return false;
-      return norm === getLiveQrPayload(0) || norm === getLiveQrPayload(-1);
+      const { code } = parseQrData(value);
+      if (!code) return false;
+      return code === getLiveQrPayload(0) || code === getLiveQrPayload(-1);
     }
 
     function setQrUiState(state, message) {
@@ -311,15 +427,17 @@
     function renderLiveQR(force = false) {
       if (!isAdminUser) return;
       const payload = getLiveQrPayload(0);
+      const loc = getActiveLocation();
+      const cacheKey = `${payload}|${loc.lat}|${loc.lng}|${loc.radius}`;
       const secElapsed = Math.floor(Date.now() / 1000) % QR_ROTATE_SECONDS;
       const secLeft = QR_ROTATE_SECONDS - secElapsed;
       const cdEl = document.getElementById("qrCountdown");
       if (cdEl) cdEl.textContent = `Berubah dlm ${secLeft}d`;
 
-      if (!force && payload === lastRenderedQr) return;
-      lastRenderedQr = payload;
+      if (!force && cacheKey === lastRenderedQr) return;
+      lastRenderedQr = cacheKey;
 
-      const qrUrl = `${window.location.origin}${window.location.pathname}?qr=${encodeURIComponent(payload)}`;
+      const qrUrl = `${window.location.origin}${window.location.pathname}?qr=${encodeURIComponent(payload)}&lat=${encodeURIComponent(loc.lat)}&lng=${encodeURIComponent(loc.lng)}&rad=${encodeURIComponent(loc.radius)}`;
       const container = document.getElementById("qrContainer");
       container.innerHTML = "";
       new QRCode(container, {
@@ -346,7 +464,12 @@
           { fps: 10, qrbox: { width: 220, height: 220 } },
           (decodedText) => {
             if (isScannedQrValid(decodedText)) {
-              scannedQrCode = extractQrCode(decodedText);
+              const parsed = parseQrData(decodedText);
+              scannedQrCode = parsed.code;
+              if (parsed.loc) {
+                urlLocOverride = parsed.loc;
+                refreshLocationUI();
+              }
               stopQrScanner();
               setQrUiState("valid", "QR valid sudah terverifikasi! Silakan isi nama lalu klik Kirim Absen Apel.");
             } else {
@@ -394,6 +517,7 @@
         roleBadge.className = "ml-1.5 px-2 py-0.5 rounded-full font-semibold bg-blue-100 text-blue-800";
         navTabs.classList.remove("hidden");
         simModeWrap.classList.remove("hidden");
+        refreshLocationUI();
         renderLiveQR(true);
         renderRecap();
       } else {
@@ -439,6 +563,7 @@
       document.getElementById("tabBtnUser").className = (isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
       document.getElementById("tabBtnAdmin").className = (!isUser ? "tab-active" : "tab-inactive") + " py-2.5 rounded-xl font-semibold text-sm transition";
       if (!isUser && isAdminUser) {
+        refreshLocationUI();
         renderLiveQR(true);
         renderRecap();
       }
@@ -477,21 +602,23 @@
 
     function updateGpsUI() {
       const sim = isAdminUser && document.getElementById("simMode").checked;
+      const loc = getActiveLocation();
       const el = document.getElementById("gpsStatus");
       if (sim) {
         currentDistance = 12;
-        el.innerHTML = `<span class="text-emerald-700 font-semibold">Mode Uji Coba aktif: simulasi jarak 12 meter (dalam radius).</span>`;
+        el.innerHTML = `<span class="text-emerald-700 font-semibold">Mode Uji Coba aktif: simulasi jarak 12 meter (dalam radius ${loc.radius} m).</span>`;
       } else if (currentDistance !== null) {
-        const ok = currentDistance <= MAX_RADIUS_M;
+        const ok = currentDistance <= loc.radius;
         el.innerHTML = ok
-          ? `<span class="text-emerald-700 font-semibold">Valid: ${Math.round(currentDistance)} m dari titik apel.</span>`
-          : `<span class="text-rose-600 font-semibold">Di luar radius: ${Math.round(currentDistance)} m (maks ${MAX_RADIUS_M} m).</span>`;
+          ? `<span class="text-emerald-700 font-semibold">Valid: ${Math.round(currentDistance)} m dari titik apel (maks ${loc.radius} m).</span>`
+          : `<span class="text-rose-600 font-semibold">Di luar radius: ${Math.round(currentDistance)} m (maks ${loc.radius} m).</span>`;
       } else {
         el.textContent = 'Belum dicek. Klik tombol "Cek Lokasi".';
       }
     }
 
     function checkLocation() {
+      const loc = getActiveLocation();
       const el = document.getElementById("gpsStatus");
       if (!navigator.geolocation) {
         el.innerHTML = '<span class="text-rose-600">Browser tidak mendukung GPS.</span>';
@@ -500,7 +627,7 @@
       el.textContent = "Mendeteksi lokasi...";
       navigator.geolocation.getCurrentPosition(
         pos => {
-          currentDistance = haversine(pos.coords.latitude, pos.coords.longitude, TARGET_LAT, TARGET_LNG);
+          currentDistance = haversine(pos.coords.latitude, pos.coords.longitude, loc.lat, loc.lng);
           document.getElementById("simMode").checked = false;
           updateGpsUI();
         },
@@ -526,10 +653,11 @@
     async function submitAbsen(e) {
       e.preventDefault();
       const btn = document.getElementById("submitBtn");
+      const loc = getActiveLocation();
 
       const sim = isAdminUser && document.getElementById("simMode").checked;
-      if (!sim && (currentDistance === null || currentDistance > MAX_RADIUS_M)) {
-        showAlert("Lokasi belum valid atau di luar radius 50 meter. Klik Cek Lokasi terlebih dahulu.", false);
+      if (!sim && (currentDistance === null || currentDistance > loc.radius)) {
+        showAlert(`Lokasi belum valid atau di luar radius ${loc.radius} meter. Klik Cek Lokasi terlebih dahulu.`, false);
         return;
       }
 
@@ -660,14 +788,23 @@
       });
       document.getElementById("filterDate").value = getTodayStr();
 
+      const params = new URLSearchParams(window.location.search);
+      const qrFromUrl = params.get("qr");
+      const latParam = parseFloat(params.get("lat"));
+      const lngParam = parseFloat(params.get("lng"));
+      const radParam = parseFloat(params.get("rad"));
+      if (!isNaN(latParam) && !isNaN(lngParam) && !isNaN(radParam) && radParam > 0) {
+        urlLocOverride = { lat: latParam, lng: lngParam, radius: radParam };
+      }
+
+      refreshLocationUI();
+
       const savedEmail = localStorage.getItem(STORAGE_SESSION);
       if (savedEmail) applyUserSession(savedEmail);
 
-      const params = new URLSearchParams(window.location.search);
-      const qrFromUrl = params.get("qr");
       if (qrFromUrl) {
         if (isScannedQrValid(qrFromUrl)) {
-          scannedQrCode = extractQrCode(qrFromUrl);
+          scannedQrCode = parseQrData(qrFromUrl).code;
           setQrUiState("valid", "QR valid sudah terverifikasi! Silakan isi nama lalu klik Kirim Absen Apel.");
         } else {
           setQrUiState("expired", "QR sudah kedaluwarsa. Scan ulang QR terbaru di layar admin.");
