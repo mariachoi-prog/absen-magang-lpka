@@ -195,7 +195,7 @@
             </button>
           </div>
           <p id="locConfigStatus" class="text-[11px] text-slate-500">
-            Titik aktif: <code id="activeLocLabel">-7.9693, 110.6025 (50 m)</code>. Tersimpan di perangkat admin & ikut terkirim di dalam QR.
+            Titik aktif: <code id="activeLocLabel">-7.973653, 110.609485 (50 m)</code>. Tersimpan di perangkat admin & ikut terkirim di dalam QR.
           </p>
         </div>
 
@@ -242,8 +242,8 @@
     const QR_SECRET = "LPKA-MAGANG-2026";
 
     const DEFAULT_LOCATION = {
-      lat: -7.9693,
-      lng: 110.6025,
+      lat: -7.973652665989259,
+      lng: 110.60948539175024,
       radius: 50
     };
 
@@ -348,7 +348,7 @@
       renderLiveQR(true);
       currentDistance = null;
       updateGpsUI();
-      document.getElementById("locConfigStatus").innerHTML = `Titik direset ke default: <code>${DEFAULT_LOCATION.lat}, ${DEFAULT_LOCATION.lng} (${DEFAULT_LOCATION.radius} m)</code>.`;
+      document.getElementById("locConfigStatus").innerHTML = `Titik direset ke default: <code>${DEFAULT_LOCATION.lat.toFixed(6)}, ${DEFAULT_LOCATION.lng.toFixed(6)} (${DEFAULT_LOCATION.radius} m)</code>.`;
     }
 
     function getWibNow() {
